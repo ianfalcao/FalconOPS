@@ -20,7 +20,7 @@ body {
 }
 .top {
   border-bottom: 1px solid var(--line);
-  background: #191e21;
+  background: linear-gradient(180deg, #1d2327, #191e21);
 }
 .top-inner,
 main,
@@ -234,8 +234,9 @@ h2 {
   background: #2b3438;
 }
 button:focus-visible {
-  outline: 2px solid white;
-  outline-offset: 4px;
+  outline: 2px solid var(--amber);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 .panel-foot {
   gap: 9px;
@@ -474,6 +475,15 @@ footer code {
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #1c2226;
+  transition:
+    border-color 0.16s ease,
+    background-color 0.16s ease,
+    transform 0.16s ease;
+}
+.project-list button:hover:not(:disabled) {
+  border-color: #556164;
+  background: #212a2e;
+  transform: translateY(-1px);
 }
 .project-list small {
   display: block;
