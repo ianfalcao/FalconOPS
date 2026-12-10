@@ -1,0 +1,214 @@
+[
+  {
+    "title": "Preparação e Escopo",
+    "kind": "preparation",
+    "items": [
+      "Revisar contrato, autorização e limites legais",
+      "Confirmar escopo (domínios, IPs, URLs, apps)",
+      "Registrar exclusões e horários permitidos",
+      "Definir contatos e canal de escalonamento",
+      "Validar regras de engajamento",
+      "Configurar acessos (VPN, credenciais, allowlist)",
+      "Preparar ferramentas e wordlists",
+      "Configurar captura de evidências e logs",
+      "Definir critérios de parada",
+      "Registrar linha de base do ambiente"
+    ]
+  },
+  {
+    "title": "Coleta — Negócio",
+    "kind": "recon",
+    "items": [
+      "Mapear colaboradores",
+      "Mapear vagas de emprego",
+      "Mapear endereços de e-mail",
+      "Mapear padrão de usuários",
+      "Mapear vazamentos de dados",
+      "Pesquisar credenciais em fontes públicas",
+      "Pesquisar Pastebin",
+      "Pesquisar Trello/Notion/Confluence públicos",
+      "Mapear domínios similares",
+      "Mapear cache de sites",
+      "Realizar Google Hacking",
+      "Realizar Bing Hacking",
+      "Verificar Non Delivery Notification",
+      "Mapear metadados em arquivos",
+      "Registrar informações relevantes"
+    ]
+  },
+  {
+    "title": "Coleta — Infraestrutura",
+    "kind": "recon",
+    "items": [
+      "Pesquisa Whois",
+      "Pesquisa RDAP",
+      "Pesquisa por IP",
+      "Pesquisa BGP",
+      "Pesquisa Shodan",
+      "Pesquisa Censys",
+      "Pesquisa em certificados (crt.sh)",
+      "Pesquisa DNS direta",
+      "Pesquisa DNS reversa",
+      "Testar DNS zone transfer",
+      "Pesquisa passiva no VirusTotal",
+      "Pesquisa passiva no DNSDumpster",
+      "Pesquisa passiva no SecurityTrails",
+      "Verificar SPF, DKIM e DMARC",
+      "Pesquisar subdomínios",
+      "Verificar subdomain takeover",
+      "Analisar Robots.txt",
+      "Analisar Sitemap.xml",
+      "Identificar directory listing",
+      "Realizar mirror do site",
+      "Identificar erros e códigos HTTP",
+      "Identificar web server",
+      "Identificar métodos HTTP aceitos",
+      "Pesquisar diretórios e arquivos",
+      "Identificar tecnologias com Wappalyzer",
+      "Identificar WAF"
+    ]
+  },
+  {
+    "title": "Reconhecimento e Enumeração",
+    "kind": "recon",
+    "items": [
+      "Mapear a rota",
+      "Mapear hosts ativos",
+      "Mapear portas TCP abertas",
+      "Mapear portas UDP abertas",
+      "Mapear serviços e versões",
+      "Identificar o sistema operacional",
+      "Identificar mecanismos de defesa",
+      "Obter detalhes dos serviços",
+      "Identificar interfaces administrativas",
+      "Verificar possibilidade de brute force",
+      "Verificar compartilhamentos expostos",
+      "Enumerar usuários e grupos",
+      "Verificar SNMP",
+      "Verificar SMB/NFS",
+      "Verificar LDAP/AD (se aplicável)",
+      "Verificar bancos de dados expostos",
+      "Verificar serviços de e-mail",
+      "Verificar VPN/RDP/SSH expostos"
+    ]
+  },
+  {
+    "title": "Análise da Aplicação Web",
+    "kind": "testing",
+    "items": [
+      "Mapear a aplicação",
+      "Mapear endpoints e parâmetros",
+      "Identificar mecanismos de autenticação",
+      "Analisar sessão e cookies",
+      "Testar controle de acesso horizontal",
+      "Testar controle de acesso vertical",
+      "Testar IDOR",
+      "Testar injeção SQL",
+      "Testar injeção NoSQL",
+      "Testar XSS refletido",
+      "Testar XSS armazenado",
+      "Testar XSS DOM",
+      "Testar SSRF",
+      "Testar XXE",
+      "Testar desserialização insegura",
+      "Testar upload de arquivos",
+      "Testar path traversal",
+      "Testar CSRF",
+      "Testar open redirect",
+      "Testar CORS",
+      "Verificar security headers",
+      "Verificar rate limiting",
+      "Testar lógica de negócio",
+      "Testar APIs REST",
+      "Testar GraphQL",
+      "Testar JWT",
+      "Identificar informações sensíveis",
+      "Identificar configurações padrão",
+      "Testar brute force/credential stuffing",
+      "Pesquisar vulnerabilidades públicas",
+      "Pesquisar exploits públicos"
+    ]
+  },
+  {
+    "title": "Análise de Ambiente e Configurações",
+    "kind": "testing",
+    "items": [
+      "Identificar pontos de entrada",
+      "Identificar más configurações",
+      "Identificar dados sensíveis",
+      "Verificar credenciais padrão",
+      "Identificar serviços desnecessários",
+      "Verificar permissões excessivas",
+      "Avaliar hardening do sistema operacional",
+      "Verificar patches e versões",
+      "Verificar backups expostos",
+      "Avaliar logs e monitoramento",
+      "Avaliar segmentação de rede",
+      "Verificar políticas de senha",
+      "Verificar MFA",
+      "Verificar acessos remotos"
+    ]
+  },
+  {
+    "title": "Exploração",
+    "kind": "exploitation",
+    "items": [
+      "Validar vulnerabilidades encontradas",
+      "Explorar achados críticos",
+      "Obter acesso inicial",
+      "Escalonar privilégios",
+      "Realizar movimento lateral",
+      "Coletar evidências",
+      "Documentar comandos e payloads",
+      "Avaliar impacto real",
+      "Respeitar critérios de parada",
+      "Limpar artefatos"
+    ]
+  },
+  {
+    "title": "Pós-Exploração",
+    "kind": "exploitation",
+    "items": [
+      "Avaliar persistência (somente se autorizado)",
+      "Coletar o mínimo de dados sensíveis necessário",
+      "Verificar acesso a credenciais",
+      "Realizar movimento lateral",
+      "Verificar acesso administrativo",
+      "Limpar artefatos",
+      "Remover acessos e arquivos criados",
+      "Validar a limpeza",
+      "Registrar timeline"
+    ]
+  },
+  {
+    "title": "Encerramento",
+    "kind": "reporting",
+    "items": [
+      "Revisar evidências",
+      "Validar achados e falsos positivos",
+      "Classificar severidades",
+      "Escrever recomendações",
+      "Revisar cobertura do escopo",
+      "Realizar reunião de encerramento",
+      "Entregar relatório",
+      "Arquivar projeto e evidências",
+      "Registrar lições aprendidas"
+    ]
+  },
+  {
+    "title": "Relatório",
+    "kind": "reporting",
+    "items": [
+      "Escrever sumário executivo",
+      "Descrever metodologia",
+      "Descrever escopo",
+      "Montar resumo de achados",
+      "Detalhar cada achado",
+      "Revisar evidências",
+      "Revisar recomendações",
+      "Preparar anexos",
+      "Definir classificação de confidencialidade",
+      "Fazer revisão final"
+    ]
+  }
+]
