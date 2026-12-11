@@ -36,13 +36,9 @@ function erase(p: Project, id: string) {
     });
   }
   for (const f of p.findings) {
-    if (
-      f &&
-      typeof f === "object" &&
-      "evidenceIds" in f &&
-      Array.isArray(f.evidenceIds)
-    )
-      f.evidenceIds = f.evidenceIds.filter((v) => v !== id);
+    f.evidenceIds = f.evidenceIds.filter((v) => v !== id);
+    for (const k of ["description", "impact", "recommendation"] as const)
+      f[k] = removeReferences(f[k], id);
   }
 }
 export function Gallery({
@@ -54,12 +50,18 @@ export function Gallery({
 }) {
   const { doc, edit, files, projectKey, locked, runImport } = useEvidence();
   const [selected, setSelected] = useState(""),
-    [deleting, setDeleting] = useState(""),
+    [deleting, setDeleting] = useState<string[]>([]),
+    [marked, setMarked] = useState<string[]>([]),
     [view, setView] = useState(""),
     [zoom, setZoom] = useState(false),
     [existing, setExisting] = useState(""),
     [query, setQuery] = useState(""),
     [reportOnly, setReportOnly] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (view && dialog.current && !dialog.current.open)
+      dialog.current.showModal();
+  }, [view]);
   const input = useRef<HTMLInputElement>(null);
   const limit = doc.evidenceLimitMiB ?? 25;
   const all = [...doc.evidence].sort((a, b) => a.order - b.order);
@@ -287,34 +289,77 @@ export function Gallery({
           </label>
         </>
       )}
+      {marked.length > 0 && (
+        <div className="tools">
+          <span>{marked.length} selecionada(s)</span>
+          {[true, false].map((include) => (
+            <button
+              key={String(include)}
+              disabled={locked}
+              onClick={() => {
+                edit((p) => {
+                  for (const e of p.evidence)
+                    if (marked.includes(e.id)) e.includeInReport = include;
+                });
+                setMarked([]);
+              }}
+            >
+              {include
+                ? "Incluir selecionadas no relatório"
+                : "Retirar selecionadas do relatório"}
+            </button>
+          ))}
+          <button disabled={locked} onClick={() => setDeleting(marked)}>
+            Excluir selecionadas
+          </button>
+          <button onClick={() => setMarked([])}>Limpar seleção</button>
+        </div>
+      )}
       <div className="evidence-grid">
         {shown.map((e) => (
-          <button
-            key={e.id}
-            aria-pressed={selected === e.id}
-            draggable={!locked}
-            onDragStart={(event) =>
-              event.dataTransfer.setData(
-                "application/x-falconops-evidence",
-                e.id,
-              )
-            }
-            onDragOver={(ev) => ev.preventDefault()}
-            onDrop={(ev) => {
-              const id = ev.dataTransfer.getData(
-                "application/x-falconops-evidence",
-              );
-              if (id && !locked) {
-                ev.preventDefault();
-                ev.stopPropagation();
-                reorder(id, e.id);
+          <div key={e.id}>
+            <button
+              key={e.id}
+              aria-pressed={selected === e.id}
+              draggable={!locked}
+              onDragStart={(event) =>
+                event.dataTransfer.setData(
+                  "application/x-falconops-evidence",
+                  e.id,
+                )
               }
-            }}
-            onClick={() => setSelected(e.id)}
-          >
-            <Picture e={e} />
-            <span>{e.caption || e.name}</span>
-          </button>
+              onDragOver={(ev) => ev.preventDefault()}
+              onDrop={(ev) => {
+                const id = ev.dataTransfer.getData(
+                  "application/x-falconops-evidence",
+                );
+                if (id && !locked) {
+                  ev.preventDefault();
+                  ev.stopPropagation();
+                  reorder(id, e.id);
+                }
+              }}
+              onClick={() => setSelected(e.id)}
+            >
+              <Picture e={e} />
+              <span>{e.caption || e.name}</span>
+            </button>
+            <label className="check">
+              <input
+                type="checkbox"
+                disabled={locked}
+                checked={marked.includes(e.id)}
+                onChange={(ev) =>
+                  setMarked(
+                    ev.target.checked
+                      ? [...marked, e.id]
+                      : marked.filter((id) => id !== e.id),
+                  )
+                }
+              />
+              Selecionar
+            </label>
+          </div>
         ))}
       </div>
       {chosen && (
@@ -431,35 +476,37 @@ export function Gallery({
                 Desvincular
               </button>
             )}
-            <button disabled={locked} onClick={() => setDeleting(chosen.id)}>
+            <button disabled={locked} onClick={() => setDeleting([chosen.id])}>
               Excluir evidência
             </button>
           </div>
         </div>
       )}
-      {deleting && (
+      {deleting.length > 0 && (
         <div className="confirmation">
           <p>
-            Excluir a evidência do projeto? Seus vínculos serão removidos e as
-            referências nas notas serão substituídas.
+            Excluir {deleting.length} evidência(s) do projeto? Seus vínculos
+            serão removidos e as referências nas notas serão substituídas.
           </p>
           <Button
             disabled={locked}
             onClick={() => {
-              edit((p) => erase(p, deleting));
-              setDeleting("");
+              edit((p) => deleting.forEach((id) => erase(p, id)));
+              setMarked((ids) => ids.filter((id) => !deleting.includes(id)));
+              setDeleting([]);
             }}
           >
             Confirmar exclusão
           </Button>{" "}
-          <Button variant="outline" onClick={() => setDeleting("")}>
+          <Button variant="outline" onClick={() => setDeleting([])}>
             Cancelar
           </Button>
         </div>
       )}
       {opened && (
         <dialog
-          open
+          ref={dialog}
+          onCancel={() => setView("")}
           className="lightbox"
           aria-label="Visualizar evidência"
           onKeyDown={(e) => {

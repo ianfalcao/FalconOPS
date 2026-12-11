@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, lazy, Suspense } from "react";
 import { Button } from "../../components/ui/button";
 import { useEvidence } from "../evidence/context";
 import { Gallery } from "../evidence/Gallery";
@@ -12,6 +12,7 @@ import {
   type Finding,
 } from "./model";
 
+const NotesPreview = lazy(() => import("../projects/NotesPreview"));
 export function Findings({
   selected,
   select,
@@ -20,6 +21,7 @@ export function Findings({
   select: (id: string) => void;
 }) {
   const { doc, edit, locked } = useEvidence();
+  const [preview, setPreview] = useState(false);
   const [severity, setSeverity] = useState(""),
     [status, setStatus] = useState(""),
     [sort, setSort] = useState("severity"),
@@ -390,10 +392,30 @@ export function Findings({
               )}
             </fieldset>
           </section>
+          <div className="box">
+            <button
+              className="text-action"
+              onClick={() => setPreview(!preview)}
+            >
+              {preview ? "Fechar prévia" : "Pré-visualizar descrição"}
+            </button>
+            {preview && (
+              <div className="md">
+                <Suspense fallback="Carregando…">
+                  <NotesPreview text={f.description} />
+                </Suspense>
+              </div>
+            )}
+          </div>
           <Gallery
             key={f.id}
             owner={{
               ids: f.evidenceIds,
+              insert: (p, text) => {
+                const finding = p.findings.find((x) => x.id === f.id)!;
+                finding.description += "\n\n" + text;
+                finding.updatedAt = new Date().toISOString();
+              },
               links: (p) => p.findings.find((x) => x.id === f.id)!.evidenceIds,
             }}
           />
