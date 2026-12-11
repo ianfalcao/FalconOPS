@@ -24,11 +24,20 @@ fn roundtrip_across_vaults_preserves_evidence_and_handles_id_collisions() {
     fs::create_dir(stage.path().join("evidence")).unwrap();
     fs::write(stage.path().join("evidence/prova.txt"), b"abc").unwrap();
     let key = publish(source.path(), stage, &doc).unwrap();
+    assert_eq!(key, "Revisão");
     let mut package = tempfile::tempfile().unwrap();
     archive::export(&source.path().join(key), &mut package).unwrap();
     for collision in [false, true] {
         package.seek(SeekFrom::Start(0)).unwrap();
         let key = archive::import(target.path(), package.try_clone().unwrap(), false).unwrap();
+        assert_eq!(
+            key,
+            if collision {
+                "Revisão (cópia)"
+            } else {
+                "Revisão"
+            }
+        );
         let dir = target.path().join(key);
         let imported = read_doc(&dir.join("project.json")).unwrap();
         if collision {
@@ -98,4 +107,33 @@ fn locking_backups_recovery_and_future_version_protection() {
         serde_json::from_slice::<Value>(&fs::read(dir.join("project.json")).unwrap()).unwrap(),
         doc
     )
+}
+
+#[test]
+fn project_folders_use_safe_titles_and_preserve_occupied_names() {
+    let vault = tempdir().unwrap();
+    let root = vault.path();
+    fs::create_dir(root.join("Auditoria São Paulo")).unwrap();
+    fs::write(root.join("Auditoria São Paulo (2)"), b"existente").unwrap();
+    for (title, expected) in [
+        ("Auditoria São Paulo", "Auditoria São Paulo (3)"),
+        ("../Site: API", "-Site- API"),
+        ("...", "Projeto"),
+    ] {
+        let mut doc = sample();
+        doc["meta"]["name"] = json!(title);
+        let key = publish(root, tempfile::tempdir_in(root).unwrap(), &doc).unwrap();
+        assert_eq!(key, expected);
+        assert_eq!(open(root, &key).unwrap().1.project, doc);
+    }
+    assert_eq!(
+        fs::read_dir(root.join("Auditoria São Paulo"))
+            .unwrap()
+            .count(),
+        0
+    );
+    assert_eq!(
+        fs::read(root.join("Auditoria São Paulo (2)")).unwrap(),
+        b"existente"
+    );
 }

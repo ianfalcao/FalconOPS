@@ -17,7 +17,7 @@ Para experimentar a interface no navegador, execute `npm run dev` e abra o ender
 
 ## Trabalhar em um engajamento
 
-Em **Abrir engajamentos**, escolha **Novo engajamento**, informe cliente e nome e selecione um template. Cada projeto recebe sua própria cópia das seções e dos itens. A aba **Engajamento** reúne os metadados e o escopo. No **Checklist**, selecione um item para editar seu status, prioridade, notas Markdown e comandos registrados.
+Em **Abrir engajamentos**, escolha **Novo engajamento**, informe cliente e nome e selecione um template. O nome informado na criação também dá nome à pasta dentro do vault. Se o nome já estiver em uso, a nova pasta recebe um sufixo como ` (2)`. Para dar um nome legível a uma pasta antiga `eng-...`, feche o projeto e renomeie a pasta dentro do mesmo vault. O FalconOps usa o ID de `project.json` para identificar o projeto. Cada projeto recebe sua própria cópia das seções e dos itens. A aba **Engajamento** reúne os metadados e o escopo. No **Checklist**, selecione um item para editar seu status, prioridade, notas Markdown e comandos registrados.
 
 O salvamento automático ocorre após 800 ms de pausa na edição. **Salvar** e `Ctrl+S` antecipam a gravação. Em **Arquivo**, você pode restaurar um dos 20 backups anteriores, duplicar, arquivar, excluir ou exportar o projeto. A exclusão move a pasta para `.falconops-trash/` no vault. Uma segunda instância abre o mesmo documento em modo de leitura. O sistema operacional libera o bloqueio ao encerrar o processo.
 

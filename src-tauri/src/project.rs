@@ -262,14 +262,91 @@ pub fn put(dir: &Path, value: &Value) -> Result<()> {
     }
     Ok(())
 }
+fn folder_name(title: &str) -> String {
+    let cleaned: String = title
+        .trim()
+        .chars()
+        .map(|c| {
+            if c.is_control() || r#"<>:"/\|?*"#.contains(c) {
+                '-'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let mut name = String::new();
+    // Leave room in a filesystem component for a numerical collision suffix.
+    for c in cleaned.trim_matches(['.', ' ']).chars() {
+        if name.len() + c.len_utf8() > 230 {
+            break;
+        }
+        name.push(c);
+    }
+    let name = name.trim_end_matches(['.', ' ']);
+    if name.is_empty() {
+        return "Projeto".into();
+    }
+    let stem = name.split('.').next().unwrap_or("").to_ascii_uppercase();
+    let reserved = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || ["COM", "LPT"].iter().any(|prefix| {
+            stem.strip_prefix(prefix).is_some_and(|n| {
+                matches!(
+                    n,
+                    "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+                )
+            })
+        });
+    if reserved {
+        format!("_{name}")
+    } else {
+        name.into()
+    }
+}
+
+fn publish_folder(from: &Path, to: &Path) -> std::io::Result<()> {
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    {
+        use rustix::fs::{renameat_with, RenameFlags, CWD};
+        renameat_with(CWD, from, CWD, to, RenameFlags::NOREPLACE).map_err(Into::into)
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        if to.try_exists()? {
+            return Err(std::io::ErrorKind::AlreadyExists.into());
+        }
+        fs::rename(from, to)
+    }
+}
+
 pub fn publish(root: &Path, staging: tempfile::TempDir, value: &Value) -> Result<String> {
     for name in ["backups", "evidence", "report"] {
         subdir(staging.path(), name)?;
     }
     atomic(&staging.path().join("project.json"), &encoded(value)?)?;
-    let key = format!("eng-{}", Uuid::new_v4());
-    fs::rename(staging.path(), root.join(&key)).map_err(err)?;
-    Ok(key)
+    let base = folder_name(
+        value["meta"]["name"]
+            .as_str()
+            .ok_or("Nome do projeto inválido.")?,
+    );
+    let mut number = 1u64;
+    loop {
+        let key = if number == 1 {
+            base.clone()
+        } else {
+            format!("{base} ({number})")
+        };
+        let destination = root.join(&key);
+        match publish_folder(staging.path(), &destination) {
+            Ok(()) => return Ok(key),
+            Err(e)
+                if e.kind() == std::io::ErrorKind::AlreadyExists
+                    || fs::symlink_metadata(&destination).is_ok() =>
+            {
+                number += 1
+            }
+            Err(e) => return Err(err(e)),
+        }
+    }
 }
 pub struct Active {
     pub key: String,

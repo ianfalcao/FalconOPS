@@ -131,6 +131,7 @@ def scenario(ui, vault):
     wait(lambda: ui.js("return document.querySelectorAll('.evidence-grid button').length===3"),
          "O projeto reaberto deve conter os três prints")
     project_file, = vault.glob("*/project.json")
+    assert project_file.parent.name == "Aceite do M2"
     doc = json.loads(project_file.read_text())
     assert len(doc["findings"]) == 2 and doc["findings"][0]["cvss"]["score"] == 7.1
     ids = [e["id"] for e in doc["evidence"]]
