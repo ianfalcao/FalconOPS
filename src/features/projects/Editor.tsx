@@ -18,6 +18,9 @@ import { useDocument } from "./useDocument";
 import { ItemDetails } from "./ItemDetails";
 import { Metadata } from "./Metadata";
 
+import { Search } from "../search/Search";
+import type { Target } from "../search/index";
+import { Counts } from "../findings/Counts";
 import { Findings } from "../findings/Findings";
 import { newFinding, insertFinding } from "../findings/model";
 import { Gallery } from "../evidence/Gallery";
@@ -59,6 +62,7 @@ export function Editor({
     canUndo,
     canRedo,
   } = useDocument(storage, session);
+  const [evidenceId, setEvidenceId] = useState("");
   const [findingId, setFindingId] = useState("");
   const [tab, setTab] = useState("Checklist"),
     [sectionId, setSectionId] = useState(doc.sections[0]?.id ?? ""),
@@ -104,6 +108,12 @@ export function Editor({
   }
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (!busy && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setConfirm("");
+        setTab("Busca");
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
         void flush().catch(() => {});
@@ -111,7 +121,7 @@ export function Editor({
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [flush]);
+  }, [flush, busy]);
   async function changeTab(t: string) {
     setConfirm("");
     setTab(t);
@@ -121,6 +131,24 @@ export function Editor({
       setBackups(names);
       setBackup(names[0] ?? "");
     }
+  }
+  function openResult(t: Target) {
+    setConfirm("");
+    setFilter("");
+    if (t.kind === "item") {
+      setTab("Checklist");
+      setSectionId(t.section);
+      setItemId(t.id);
+    }
+    if (t.kind === "finding") {
+      setTab("Achados");
+      setFindingId(t.id);
+    }
+    if (t.kind === "evidence") {
+      setTab("Evidências");
+      setEvidenceId(t.id);
+    }
+    if (t.kind === "scope") setTab("Engajamento");
   }
   function request(kind: string) {
     setConfirm(kind);
@@ -185,6 +213,7 @@ export function Editor({
             "Checklist",
             "Evidências",
             "Achados",
+            "Busca",
             "Engajamento",
             "Dashboard",
             "Arquivo",
@@ -561,7 +590,8 @@ export function Editor({
           {tab === "Achados" && (
             <Findings selected={findingId} select={setFindingId} />
           )}
-          {tab === "Evidências" && <Gallery />}
+          {tab === "Evidências" && <Gallery focusId={evidenceId} />}
+          {tab === "Busca" && <Search open={openResult} />}
           {tab === "Dashboard" && (
             <div className="box">
               <h2>Progresso global · {pct}%</h2>
@@ -574,6 +604,10 @@ export function Editor({
                   </div>
                 ))}
               </div>
+              <Counts
+                findings={doc.findings}
+                evidenceCount={doc.evidence.length}
+              />
               <h3>Progresso por seção</h3>
               {doc.sections.map((s) => (
                 <div className="line" key={s.id}>
