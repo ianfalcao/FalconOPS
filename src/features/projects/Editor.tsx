@@ -9,6 +9,7 @@ import {
   Search as SearchIcon,
   BriefcaseBusiness,
   ChartColumn,
+  FileText,
   Archive,
 } from "lucide-react";
 import { Button } from "../../components/ui/button";
@@ -37,6 +38,8 @@ import { newFinding, insertFinding } from "../findings/model";
 import { Gallery } from "../evidence/Gallery";
 import { EvidenceContext } from "../evidence/context";
 
+import { ReportSettings } from "../report/ReportSettings";
+
 const destinations = [
   ["Checklist", ClipboardList],
   ["Evidências", Images],
@@ -44,6 +47,7 @@ const destinations = [
   ["Busca", SearchIcon],
   ["Engajamento", BriefcaseBusiness],
   ["Dashboard", ChartColumn],
+  ["Relatório", FileText],
   ["Arquivo", Archive],
 ] as const;
 
@@ -625,6 +629,9 @@ export function Editor({
               )}
               {tab === "Evidências" && <Gallery focusId={evidenceId} />}
               {tab === "Busca" && <Search open={openResult} />}
+              {tab === "Relatório" && (
+                <ReportSettings project={doc} edit={edit} disabled={locked} />
+              )}
               {tab === "Dashboard" && (
                 <div className="box">
                   <h2>Progresso global · {pct}%</h2>

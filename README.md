@@ -56,6 +56,10 @@ Use **Criar achado a partir deste item** para aproveitar seus vínculos de evid�
 
 **Ctrl+K** abre a busca por itens, notas, comandos, ativos, achados e evidências. O dashboard mostra os totais por severidade e por status.
 
+## Relatório (M3 em desenvolvimento)
+
+Na aba **Relatório**, defina título, autor, classificação, resumo executivo e metodologia. O título inicial acompanha o nome do projeto e a classificação inicial é **Confidencial**. Esses campos usam o mesmo salvamento automático do checklist. A prévia e a exportação em Markdown e PDF são etapas posteriores do M3.
+
 ## Verificação
 
 ```sh
