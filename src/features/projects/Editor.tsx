@@ -18,6 +18,9 @@ import { useDocument } from "./useDocument";
 import { ItemDetails } from "./ItemDetails";
 import { Metadata } from "./Metadata";
 
+import { Gallery } from "../evidence/Gallery";
+import { EvidenceContext } from "../evidence/context";
+
 function move<T extends { order: number }>(
   array: T[],
   index: number,
@@ -51,6 +54,7 @@ export function Editor({
 }) {
   const {
     doc,
+    trackImport,
     edit,
     status,
     flush,
@@ -135,464 +139,504 @@ export function Editor({
           ? "Excluir o item selecionado?"
           : "Restaurar a versão selecionada?";
   return (
-    <div className="projects editor">
-      <button
-        className="text-action"
-        disabled={busy}
-        onClick={() => run(close)}
-      >
-        <ArrowLeft size={15} />
-        Engajamentos
-      </button>
-      <div className="project-head">
-        <div>
-          <small>
-            {doc.meta.client} · {phases[doc.meta.status]}
-          </small>
-          <h1>{doc.meta.name}</h1>
-        </div>
-        <div className="save-state" role="status">
-          <Check size={15} />
-          {status}
-          <Button
-            disabled={locked}
-            variant="outline"
-            onClick={() => run(flush)}
-          >
-            <Save size={14} />
-            Salvar
-          </Button>
-        </div>
-      </div>
-      {(error || saveError) && (
-        <p className="error" role="alert">
-          {error || saveError}
-        </p>
-      )}
-      {notice && <p role="status">{notice}</p>}
-      <nav className="tabs" aria-label="Documento">
-        {["Checklist", "Engajamento", "Dashboard", "Arquivo"].map((t) => (
-          <button
-            disabled={busy}
-            key={t}
-            aria-current={tab === t ? "page" : undefined}
-            onClick={() => run(() => changeTab(t))}
-          >
-            {t}
-          </button>
-        ))}
-      </nav>
-      {confirm && (
-        <div className="box confirmation" role="group" aria-label="Confirmação">
-          <h3>{deleteMessage}</h3>
-          {confirm === "project" && (
-            <label>
-              Digite o nome do projeto para confirmar
-              <input
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-                autoFocus
-              />
-            </label>
-          )}
-          <div className="actions">
+    <EvidenceContext.Provider
+      value={{
+        doc,
+        edit,
+        files: storage.files,
+        projectKey: session.key,
+        locked,
+        runImport: (action) => run(() => trackImport(action())),
+      }}
+    >
+      <div className="projects editor">
+        <button
+          className="text-action"
+          disabled={busy}
+          onClick={() => run(close)}
+        >
+          <ArrowLeft size={15} />
+          Engajamentos
+        </button>
+        <div className="project-head">
+          <div>
+            <small>
+              {doc.meta.client} · {phases[doc.meta.status]}
+            </small>
+            <h1>{doc.meta.name}</h1>
+          </div>
+          <div className="save-state" role="status">
+            <Check size={15} />
+            {status}
             <Button
-              disabled={
-                locked || (confirm === "project" && typed !== doc.meta.name)
-              }
-              onClick={() =>
-                run(async () => {
-                  if (confirm === "project") {
-                    await flush();
-                    await storage.remove(session.key, typed);
-                    onClosed();
-                    return;
-                  }
-                  if (confirm === "restore") {
-                    await flush();
-                    restored(await storage.restore(session.key, backup));
-                    setBackups(await storage.backups(session.key));
-                    setNotice("Backup restaurado.");
-                  }
-                  if (confirm === "item" && item && section)
-                    edit((p) => {
-                      const s = p.sections.find((s) => s.id === section.id)!;
-                      s.items = s.items.filter((i) => i.id !== item.id);
-                      unlink(p, [item.id]);
-                    });
-                  if (confirm === "section" && section)
-                    edit((p) => {
-                      p.sections = p.sections.filter(
-                        (s) => s.id !== section.id,
-                      );
-                      unlink(
-                        p,
-                        section.items.map((i) => i.id),
-                      );
-                    });
-                  setConfirm("");
-                })
-              }
+              disabled={locked}
+              variant="outline"
+              onClick={() => run(flush)}
             >
-              Confirmar
-            </Button>
-            <Button variant="outline" onClick={() => setConfirm("")}>
-              Cancelar
+              <Save size={14} />
+              Salvar
             </Button>
           </div>
         </div>
-      )}
-      <fieldset disabled={busy || !!confirm} className="tab-content">
-        {tab === "Checklist" && (
-          <>
-            <div className="doc-summary">
-              <ClipboardList size={18} />
-              <span>
-                {doc.sections.length} seções · {items.length} itens
-              </span>
-              <progress value={pct} max={100} />
-              <b>{pct}%</b>
-              <div className="history">
-                <button
-                  className="text-action"
-                  disabled={!canUndo || locked}
-                  onClick={() => undo()}
-                >
-                  Desfazer
-                </button>
-                <button
-                  className="text-action"
-                  disabled={!canRedo || locked}
-                  onClick={() => undo(true)}
-                >
-                  Refazer
-                </button>
-              </div>
+        {(error || saveError) && (
+          <p className="error" role="alert">
+            {error || saveError}
+          </p>
+        )}
+        {notice && <p role="status">{notice}</p>}
+        <nav className="tabs" aria-label="Documento">
+          {[
+            "Checklist",
+            "Evidências",
+            "Engajamento",
+            "Dashboard",
+            "Arquivo",
+          ].map((t) => (
+            <button
+              disabled={busy}
+              key={t}
+              aria-current={tab === t ? "page" : undefined}
+              onClick={() => run(() => changeTab(t))}
+            >
+              {t}
+            </button>
+          ))}
+        </nav>
+        {confirm && (
+          <div
+            className="box confirmation"
+            role="group"
+            aria-label="Confirmação"
+          >
+            <h3>{deleteMessage}</h3>
+            {confirm === "project" && (
+              <label>
+                Digite o nome do projeto para confirmar
+                <input
+                  value={typed}
+                  onChange={(e) => setTyped(e.target.value)}
+                  autoFocus
+                />
+              </label>
+            )}
+            <div className="actions">
+              <Button
+                disabled={
+                  locked || (confirm === "project" && typed !== doc.meta.name)
+                }
+                onClick={() =>
+                  run(async () => {
+                    if (confirm === "project") {
+                      await flush();
+                      await storage.remove(session.key, typed);
+                      onClosed();
+                      return;
+                    }
+                    if (confirm === "restore") {
+                      await flush();
+                      restored(await storage.restore(session.key, backup));
+                      setBackups(await storage.backups(session.key));
+                      setNotice("Backup restaurado.");
+                    }
+                    if (confirm === "item" && item && section)
+                      edit((p) => {
+                        const s = p.sections.find((s) => s.id === section.id)!;
+                        s.items = s.items.filter((i) => i.id !== item.id);
+                        unlink(p, [item.id]);
+                      });
+                    if (confirm === "section" && section)
+                      edit((p) => {
+                        p.sections = p.sections.filter(
+                          (s) => s.id !== section.id,
+                        );
+                        unlink(
+                          p,
+                          section.items.map((i) => i.id),
+                        );
+                      });
+                    setConfirm("");
+                  })
+                }
+              >
+                Confirmar
+              </Button>
+              <Button variant="outline" onClick={() => setConfirm("")}>
+                Cancelar
+              </Button>
             </div>
-            <div className="outline">
-              <aside>
-                <div className="panel-label">Seções</div>
-                <div className="section-links">
-                  {doc.sections.map((s) => (
-                    <button
-                      key={s.id}
-                      aria-current={section?.id === s.id ? "true" : undefined}
-                      onClick={() => {
-                        setSectionId(s.id);
-                        setItemId("");
-                        setFilter("");
-                      }}
-                    >
-                      <span>{s.title || "Sem título"}</span>
-                      <small>{progress(s.items)}%</small>
-                    </button>
-                  ))}
+          </div>
+        )}
+        <fieldset disabled={busy || !!confirm} className="tab-content">
+          {tab === "Checklist" && (
+            <>
+              <div className="doc-summary">
+                <ClipboardList size={18} />
+                <span>
+                  {doc.sections.length} seções · {items.length} itens
+                </span>
+                <progress value={pct} max={100} />
+                <b>{pct}%</b>
+                <div className="history">
+                  <button
+                    className="text-action"
+                    disabled={!canUndo || locked}
+                    onClick={() => undo()}
+                  >
+                    Desfazer
+                  </button>
+                  <button
+                    className="text-action"
+                    disabled={!canRedo || locked}
+                    onClick={() => undo(true)}
+                  >
+                    Refazer
+                  </button>
                 </div>
-                <button
-                  disabled={locked}
-                  className="text-action pad"
-                  onClick={() => {
-                    const s = newSection("Nova seção", doc.sections.length);
-                    edit((p) => p.sections.push(s));
-                    setSectionId(s.id);
-                    setItemId("");
-                  }}
-                >
-                  + Nova seção
-                </button>
-              </aside>
-              <div>
-                {section ? (
-                  <div className="box">
-                    <div className="section-title">
-                      <label>
-                        Seção selecionada
-                        <input
-                          aria-label="Título da seção"
-                          disabled={locked}
-                          value={section.title}
-                          onChange={(e) =>
-                            modify((s) => {
-                              s.title = e.target.value;
-                            })
-                          }
-                        />
-                      </label>
-                    </div>
-                    <div className="tools">
+              </div>
+              <div className="outline">
+                <aside>
+                  <div className="panel-label">Seções</div>
+                  <div className="section-links">
+                    {doc.sections.map((s) => (
                       <button
-                        onClick={() =>
-                          modify((s) => {
-                            s.collapsed = !s.collapsed;
-                          })
-                        }
-                        disabled={locked}
+                        key={s.id}
+                        aria-current={section?.id === s.id ? "true" : undefined}
+                        onClick={() => {
+                          setSectionId(s.id);
+                          setItemId("");
+                          setFilter("");
+                        }}
                       >
-                        {section.collapsed ? "Expandir" : "Recolher"}
+                        <span>{s.title || "Sem título"}</span>
+                        <small>{progress(s.items)}%</small>
                       </button>
-                      {[-1, 1].map((d) => (
-                        <button
-                          key={d}
-                          disabled={
-                            locked ||
-                            !doc.sections[doc.sections.indexOf(section) + d]
-                          }
-                          onClick={() =>
-                            edit((p) =>
-                              move(
-                                p.sections,
-                                p.sections.findIndex(
-                                  (s) => s.id === section.id,
-                                ),
-                                d,
-                              ),
-                            )
-                          }
-                        >
-                          {d < 0 ? "Subir seção" : "Descer seção"}
-                        </button>
-                      ))}
-                      <button
-                        disabled={locked}
-                        onClick={() => request("section")}
-                      >
-                        Excluir seção
-                      </button>
-                    </div>
-                    {(!section.collapsed || session.readOnly) && (
-                      <>
-                        <label className="query">
-                          Filtrar itens
+                    ))}
+                  </div>
+                  <button
+                    disabled={locked}
+                    className="text-action pad"
+                    onClick={() => {
+                      const s = newSection("Nova seção", doc.sections.length);
+                      edit((p) => p.sections.push(s));
+                      setSectionId(s.id);
+                      setItemId("");
+                    }}
+                  >
+                    + Nova seção
+                  </button>
+                </aside>
+                <div>
+                  {section ? (
+                    <div className="box">
+                      <div className="section-title">
+                        <label>
+                          Seção selecionada
                           <input
-                            type="search"
-                            value={filter}
-                            onChange={(e) => setFilter(e.target.value)}
-                            placeholder="Título, status, prioridade ou tag"
+                            aria-label="Título da seção"
+                            disabled={locked}
+                            value={section.title}
+                            onChange={(e) =>
+                              modify((s) => {
+                                s.title = e.target.value;
+                              })
+                            }
                           />
                         </label>
-                        <div className="items">
-                          {section.items
-                            .filter((i) =>
-                              [
-                                i.title,
-                                statuses[i.status],
-                                priorities[i.priority],
-                                ...i.tags,
-                              ]
-                                .join(" ")
-                                .toLocaleLowerCase()
-                                .includes(filter.toLocaleLowerCase()),
-                            )
-                            .map((i) => (
-                              <button
-                                key={i.id}
-                                aria-current={
-                                  item?.id === i.id ? "true" : undefined
-                                }
-                                onClick={() => setItemId(i.id)}
-                              >
-                                <span>{i.title || "Sem título"}</span>
-                                <small>{statuses[i.status]}</small>
-                              </button>
-                            ))}
-                        </div>
-                      </>
-                    )}
-                    <button
-                      className="text-action"
-                      disabled={locked}
-                      onClick={() => {
-                        const i = newItem("Novo item", section.items.length);
-                        modify((s) => {
-                          s.items.push(i);
-                          s.collapsed = false;
-                        });
-                        setFilter("");
-                        setItemId(i.id);
-                      }}
-                    >
-                      + Adicionar item
-                    </button>
-                  </div>
-                ) : (
-                  <div className="box empty">
-                    <h2>Checklist em branco</h2>
-                    <p>Adicione uma seção para criar o primeiro item.</p>
-                  </div>
-                )}
-                {item && section && (
-                  <>
-                    <ItemDetails
-                      key={item.id}
-                      item={item}
-                      disabled={locked}
-                      edit={(change) =>
-                        modify((s) =>
-                          change(s.items.find((i) => i.id === item.id)!),
-                        )
-                      }
-                    />
-                    <div className="tools">
-                      <button
-                        disabled={locked}
-                        onClick={() =>
-                          modify((s) => {
-                            const copy = structuredClone(item);
-                            copy.id = uid();
-                            copy.title += " (cópia)";
-                            copy.commands.forEach((c) => (c.id = uid()));
-                            copy.findingIds = [];
-                            copy.evidenceIds = [];
-                            copy.order = s.items.length;
-                            s.items.push(copy);
-                            setItemId(copy.id);
-                          })
-                        }
-                      >
-                        Duplicar item
-                      </button>
-                      {[-1, 1].map((d) => (
+                      </div>
+                      <div className="tools">
                         <button
-                          key={d}
-                          disabled={
-                            locked ||
-                            !section.items[section.items.indexOf(item) + d]
-                          }
                           onClick={() =>
-                            modify((s) =>
-                              move(
-                                s.items,
-                                s.items.findIndex((i) => i.id === item.id),
-                                d,
-                              ),
-                            )
+                            modify((s) => {
+                              s.collapsed = !s.collapsed;
+                            })
                           }
+                          disabled={locked}
                         >
-                          {d < 0 ? "Subir item" : "Descer item"}
+                          {section.collapsed ? "Expandir" : "Recolher"}
                         </button>
-                      ))}
-                      <button disabled={locked} onClick={() => request("item")}>
-                        Excluir item
+                        {[-1, 1].map((d) => (
+                          <button
+                            key={d}
+                            disabled={
+                              locked ||
+                              !doc.sections[doc.sections.indexOf(section) + d]
+                            }
+                            onClick={() =>
+                              edit((p) =>
+                                move(
+                                  p.sections,
+                                  p.sections.findIndex(
+                                    (s) => s.id === section.id,
+                                  ),
+                                  d,
+                                ),
+                              )
+                            }
+                          >
+                            {d < 0 ? "Subir seção" : "Descer seção"}
+                          </button>
+                        ))}
+                        <button
+                          disabled={locked}
+                          onClick={() => request("section")}
+                        >
+                          Excluir seção
+                        </button>
+                      </div>
+                      {(!section.collapsed || session.readOnly) && (
+                        <>
+                          <label className="query">
+                            Filtrar itens
+                            <input
+                              type="search"
+                              value={filter}
+                              onChange={(e) => setFilter(e.target.value)}
+                              placeholder="Título, status, prioridade ou tag"
+                            />
+                          </label>
+                          <div className="items">
+                            {section.items
+                              .filter((i) =>
+                                [
+                                  i.title,
+                                  statuses[i.status],
+                                  priorities[i.priority],
+                                  ...i.tags,
+                                ]
+                                  .join(" ")
+                                  .toLocaleLowerCase()
+                                  .includes(filter.toLocaleLowerCase()),
+                              )
+                              .map((i) => (
+                                <button
+                                  key={i.id}
+                                  aria-current={
+                                    item?.id === i.id ? "true" : undefined
+                                  }
+                                  onClick={() => setItemId(i.id)}
+                                >
+                                  <span>{i.title || "Sem título"}</span>
+                                  <small>{statuses[i.status]}</small>
+                                </button>
+                              ))}
+                          </div>
+                        </>
+                      )}
+                      <button
+                        className="text-action"
+                        disabled={locked}
+                        onClick={() => {
+                          const i = newItem("Novo item", section.items.length);
+                          modify((s) => {
+                            s.items.push(i);
+                            s.collapsed = false;
+                          });
+                          setFilter("");
+                          setItemId(i.id);
+                        }}
+                      >
+                        + Adicionar item
                       </button>
                     </div>
-                  </>
-                )}
+                  ) : (
+                    <div className="box empty">
+                      <h2>Checklist em branco</h2>
+                      <p>Adicione uma seção para criar o primeiro item.</p>
+                    </div>
+                  )}
+                  {item && section && (
+                    <>
+                      <ItemDetails
+                        key={item.id}
+                        item={item}
+                        disabled={locked}
+                        edit={(change) =>
+                          modify((s) =>
+                            change(s.items.find((i) => i.id === item.id)!),
+                          )
+                        }
+                      />
+                      <Gallery
+                        owner={{
+                          ids: item.evidenceIds,
+                          links: (p) =>
+                            p.sections
+                              .find((s) => s.id === section.id)!
+                              .items.find((i) => i.id === item.id)!.evidenceIds,
+                          insert: (p, text) => {
+                            p.sections
+                              .find((s) => s.id === section.id)!
+                              .items.find((i) => i.id === item.id)!.notes +=
+                              "\n\n" + text;
+                          },
+                        }}
+                      />
+                      <div className="tools">
+                        <button
+                          disabled={locked}
+                          onClick={() =>
+                            modify((s) => {
+                              const copy = structuredClone(item);
+                              copy.id = uid();
+                              copy.title += " (cópia)";
+                              copy.commands.forEach((c) => (c.id = uid()));
+                              copy.findingIds = [];
+                              copy.evidenceIds = [];
+                              copy.order = s.items.length;
+                              s.items.push(copy);
+                              setItemId(copy.id);
+                            })
+                          }
+                        >
+                          Duplicar item
+                        </button>
+                        {[-1, 1].map((d) => (
+                          <button
+                            key={d}
+                            disabled={
+                              locked ||
+                              !section.items[section.items.indexOf(item) + d]
+                            }
+                            onClick={() =>
+                              modify((s) =>
+                                move(
+                                  s.items,
+                                  s.items.findIndex((i) => i.id === item.id),
+                                  d,
+                                ),
+                              )
+                            }
+                          >
+                            {d < 0 ? "Subir item" : "Descer item"}
+                          </button>
+                        ))}
+                        <button
+                          disabled={locked}
+                          onClick={() => request("item")}
+                        >
+                          Excluir item
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
-            </div>
-          </>
-        )}
-        {tab === "Engajamento" && (
-          <Metadata
-            doc={doc}
-            disabled={locked}
-            onApply={(meta, scope) => {
-              edit((p) => {
-                p.meta = meta;
-                p.scope = scope;
-              });
-            }}
-          />
-        )}
-        {tab === "Dashboard" && (
-          <div className="box">
-            <h2>Progresso global · {pct}%</h2>
-            <progress value={pct} max={100} />
-            <div className="metrics">
-              {Object.entries(statuses).map(([k, v]) => (
-                <div key={k}>
-                  <b>{items.filter((i) => i.status === k).length}</b>
-                  <small>{v}</small>
+            </>
+          )}
+          {tab === "Engajamento" && (
+            <Metadata
+              doc={doc}
+              disabled={locked}
+              onApply={(meta, scope) => {
+                edit((p) => {
+                  p.meta = meta;
+                  p.scope = scope;
+                });
+              }}
+            />
+          )}
+          {tab === "Evidências" && <Gallery />}
+          {tab === "Dashboard" && (
+            <div className="box">
+              <h2>Progresso global · {pct}%</h2>
+              <progress value={pct} max={100} />
+              <div className="metrics">
+                {Object.entries(statuses).map(([k, v]) => (
+                  <div key={k}>
+                    <b>{items.filter((i) => i.status === k).length}</b>
+                    <small>{v}</small>
+                  </div>
+                ))}
+              </div>
+              <h3>Progresso por seção</h3>
+              {doc.sections.map((s) => (
+                <div className="line" key={s.id}>
+                  {s.title}
+                  <b>{progress(s.items)}%</b>
                 </div>
               ))}
             </div>
-            <h3>Progresso por seção</h3>
-            {doc.sections.map((s) => (
-              <div className="line" key={s.id}>
-                {s.title}
-                <b>{progress(s.items)}%</b>
-              </div>
-            ))}
-          </div>
-        )}
-        {tab === "Arquivo" && (
-          <div className="box">
-            <h2>Arquivo do projeto</h2>
-            <div className="actions">
-              {storage.exportFile && (
+          )}
+          {tab === "Arquivo" && (
+            <div className="box">
+              <h2>Arquivo do projeto</h2>
+              <div className="actions">
+                {storage.exportFile && (
+                  <Button
+                    variant="outline"
+                    onClick={() =>
+                      run(async () => {
+                        await flush();
+                        if (await storage.exportFile!(session.key))
+                          setNotice("Pacote exportado.");
+                      })
+                    }
+                  >
+                    Exportar .falconops
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   onClick={() =>
                     run(async () => {
                       await flush();
-                      if (await storage.exportFile!(session.key))
-                        setNotice("Pacote exportado.");
+                      await storage.duplicate(session.key);
+                      setNotice("Cópia criada na lista de engajamentos.");
                     })
                   }
                 >
-                  Exportar .falconops
+                  Duplicar projeto
                 </Button>
-              )}
-              <Button
-                variant="outline"
-                onClick={() =>
-                  run(async () => {
-                    await flush();
-                    await storage.duplicate(session.key);
-                    setNotice("Cópia criada na lista de engajamentos.");
-                  })
-                }
-              >
-                Duplicar projeto
-              </Button>
-              <Button
-                disabled={locked}
-                variant="outline"
-                onClick={() =>
-                  edit((p) => {
-                    p.meta.archived = !p.meta.archived;
-                  })
-                }
-              >
-                {doc.meta.archived ? "Desarquivar" : "Arquivar"}
-              </Button>
-            </div>
-            <h3>Backups</h3>
-            {backups.length ? (
-              <>
-                <label>
-                  Versão anterior
-                  <select
-                    value={backup}
-                    onChange={(e) => setBackup(e.target.value)}
-                  >
-                    {backups.map((n) => (
-                      <option key={n}>{n}</option>
-                    ))}
-                  </select>
-                </label>
-                <button
-                  className="text-action"
+                <Button
                   disabled={locked}
-                  onClick={() => request("restore")}
+                  variant="outline"
+                  onClick={() =>
+                    edit((p) => {
+                      p.meta.archived = !p.meta.archived;
+                    })
+                  }
                 >
-                  Restaurar backup
-                </button>
-              </>
-            ) : (
-              <p>O primeiro backup aparece após salvar uma alteração.</p>
-            )}
-            <div className="actions">
-              <Button
-                variant="outline"
-                disabled={locked}
-                onClick={() => request("project")}
-              >
-                Excluir engajamento
-              </Button>
+                  {doc.meta.archived ? "Desarquivar" : "Arquivar"}
+                </Button>
+              </div>
+              <h3>Backups</h3>
+              {backups.length ? (
+                <>
+                  <label>
+                    Versão anterior
+                    <select
+                      value={backup}
+                      onChange={(e) => setBackup(e.target.value)}
+                    >
+                      {backups.map((n) => (
+                        <option key={n}>{n}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    className="text-action"
+                    disabled={locked}
+                    onClick={() => request("restore")}
+                  >
+                    Restaurar backup
+                  </button>
+                </>
+              ) : (
+                <p>O primeiro backup aparece após salvar uma alteração.</p>
+              )}
+              <div className="actions">
+                <Button
+                  variant="outline"
+                  disabled={locked}
+                  onClick={() => request("project")}
+                >
+                  Excluir engajamento
+                </Button>
+              </div>
             </div>
-          </div>
-        )}
-      </fieldset>
-    </div>
+          )}
+        </fieldset>
+      </div>
+    </EvidenceContext.Provider>
   );
 }
