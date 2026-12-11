@@ -141,3 +141,42 @@ pub async fn project_import(app: AppHandle) -> Result<Option<String>> {
     let file = fs::File::open(file.into_path().map_err(err)?).map_err(err)?;
     archive::import(&root, file, false).map(Some)
 }
+
+#[tauri::command]
+pub async fn evidence_import(
+    state: State<'_, Sessions>,
+    request: tauri::ipc::Request<'_>,
+) -> Result<crate::evidence::Attachment> {
+    let header = |name: &str| -> Result<String> {
+        let value = request
+            .headers()
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .ok_or("Dados da importação ausentes.")?;
+        percent_encoding::percent_decode_str(value)
+            .decode_utf8()
+            .map(|s| s.into_owned())
+            .map_err(err)
+    };
+    let key = header("x-project")?;
+    let name = header("x-filename")?;
+    let limit = header("x-limit-mib")?.parse().map_err(err)?;
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("Envie o arquivo em formato binário.".into());
+    };
+    with_active(&state, &key, true, |active| {
+        crate::evidence::store(&active.dir, bytes, &name, limit)
+    })
+}
+
+#[tauri::command]
+pub async fn evidence_read(
+    state: State<'_, Sessions>,
+    key: String,
+    path: String,
+) -> Result<tauri::ipc::Response> {
+    with_active(&state, &key, false, |active| {
+        crate::evidence::read(&active.dir, &path)
+    })
+    .map(tauri::ipc::Response::new)
+}

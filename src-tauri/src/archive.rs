@@ -83,6 +83,17 @@ pub fn export(dir: &Path, out: &mut File) -> Result<()> {
             if !accepted(&name) || !regular(&entry.path()) {
                 return Err("Anexo inválido.".into());
             }
+            // Backups and undo history can still reference removed evidence.
+            // Only attachments referenced by this document belong in its export.
+            if folder == "evidence"
+                && !doc["evidence"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|e| e["file"] == name || e["thumb"] == name)
+            {
+                continue;
+            }
             names.push(name);
             if names.len() >= MAX_ENTRIES {
                 return Err("Excesso de arquivos no pacote.".into());
