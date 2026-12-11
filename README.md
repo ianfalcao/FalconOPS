@@ -1,8 +1,19 @@
 # FalconOps
 
-Aplicativo desktop offline para organizar engajamentos de segurança. O vault guarda os projetos, seus checklists, escopos e notas em arquivos locais.
+Aplicativo desktop offline para organizar engajamentos de segurança. Cada projeto reúne escopo, checklist, notas, evidências e achados em uma pasta do computador. O dashboard acompanha o progresso e a distribuição dos achados por severidade.
 
-## Executar no Linux
+![Dashboard do FalconOps em tema escuro, com progresso do checklist e contagens de achados do projeto Revisão do portal](docs/imagens/dashboard.png)
+
+## Primeiro acesso
+
+1. Abra o aplicativo e clique em **Escolher pasta**. Essa pasta será o seu _vault_, onde o FalconOps guarda os engajamentos.
+2. Em **Abrir engajamentos → Novo engajamento**, informe o nome, o cliente e o template. Clique em **Criar e abrir**.
+3. No **Checklist**, abra uma seção e selecione um item. Você pode atualizar o status, escrever notas e anexar um print.
+4. Abra o **Dashboard** para acompanhar os totais ou use **Busca** para localizar uma informação no projeto.
+
+O FalconOps abre no tema escuro. O seletor **Claro / Escuro**, no cabeçalho, guarda sua preferência para a próxima abertura.
+
+## Executar a partir do código no Linux
 
 Use Node.js 22.12 ou superior, npm, Rust estável e as bibliotecas de desenvolvimento do Tauri v2. No Fedora, instale o conjunto de compilação C/C++, pkg-config, GTK 3, OpenSSL, WebKitGTK 4.1 e librsvg, incluindo seus pacotes de desenvolvimento.
 
@@ -22,6 +33,20 @@ Em **Abrir engajamentos**, escolha **Novo engajamento**, informe cliente e nome 
 O salvamento automático ocorre após 800 ms de pausa na edição. **Salvar** e `Ctrl+S` antecipam a gravação. Em **Arquivo**, você pode restaurar um dos 20 backups anteriores, duplicar, arquivar, excluir ou exportar o projeto. A exclusão move a pasta para `.falconops-trash/` no vault. Uma segunda instância abre o mesmo documento em modo de leitura. O sistema operacional libera o bloqueio ao encerrar o processo.
 
 No desktop, use **Exportar .falconops** e, no vault de destino, **Importar .falconops**. O pacote inclui documento, evidências, relatórios e manifesto com hashes. Um ID já presente no destino gera uma cópia. O limite de importação é de 1 GiB de conteúdo descompactado, com até 128 MiB por anexo e 16 MiB de JSON. Credenciais ficam em texto plano nos arquivos, backups e exportações.
+
+### Onde ficam os arquivos
+
+Se você escolher `~/Documentos/FalconOps` como vault e criar o projeto **Revisão do portal**, a organização dentro desse vault será semelhante a esta:
+
+```text
+Revisão do portal/
+├── project.json   # Escopo, checklist, notas, achados e vínculos
+├── evidence/      # Anexos e miniaturas
+├── backups/       # Versões anteriores do documento
+└── report/        # Destino dos relatórios previstos no M3
+```
+
+Para transportar o engajamento entre computadores, use o pacote `.falconops`. Para recuperar uma edição anterior do documento, abra **Arquivo → Backups**.
 
 ## Evidências, achados e busca
 
@@ -50,4 +75,13 @@ python tests/m2_desktop.py src-tauri/target/debug/falconops
 
 `npm run tauri build` compila os pacotes Linux em `src-tauri/target/release/bundle/`. O fluxo de CI em Ubuntu também executa os testes e disponibiliza os pacotes gerados como artefatos.
 
-O escopo dos próximos marcos está na [especificação funcional e técnica](falconops-especificacao.md).
+### Abrir um pacote Linux
+
+Em distribuições compatíveis com AppImage, dê permissão de execução ao arquivo `.AppImage` e abra-o. Em Debian ou Ubuntu, instale o pacote `.deb` com `sudo apt install ./nome-do-pacote.deb`, substituindo o nome pelo arquivo gerado. Depois, procure **FalconOps** no menu de aplicativos.
+
+## Marcos do projeto
+
+| Marco                         | Escopo                                                                                                                  |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| M2 · Evidências e achados     | Galeria, vínculos com o checklist, busca e dashboard disponíveis no desktop.                                            |
+| M3 · Relatório e distribuição | Configuração e prévia do relatório, exportação Markdown/PDF, projeto de exemplo e validação dos pacotes em Linux limpo. |
