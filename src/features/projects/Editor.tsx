@@ -18,6 +18,8 @@ import { useDocument } from "./useDocument";
 import { ItemDetails } from "./ItemDetails";
 import { Metadata } from "./Metadata";
 
+import { Findings } from "../findings/Findings";
+import { newFinding, insertFinding } from "../findings/model";
 import { Gallery } from "../evidence/Gallery";
 import { EvidenceContext } from "../evidence/context";
 
@@ -33,15 +35,8 @@ function move<T extends { order: number }>(
   array.forEach((v, i) => (v.order = i));
 }
 function unlink(p: Project, ids: string[]) {
-  for (const finding of p.findings) {
-    if (
-      finding &&
-      typeof finding === "object" &&
-      "itemIds" in finding &&
-      Array.isArray(finding.itemIds)
-    )
-      finding.itemIds = finding.itemIds.filter((id) => !ids.includes(id));
-  }
+  for (const f of p.findings)
+    f.itemIds = f.itemIds.filter((id) => !ids.includes(id));
 }
 export function Editor({
   session,
@@ -64,6 +59,7 @@ export function Editor({
     canUndo,
     canRedo,
   } = useDocument(storage, session);
+  const [findingId, setFindingId] = useState("");
   const [tab, setTab] = useState("Checklist"),
     [sectionId, setSectionId] = useState(doc.sections[0]?.id ?? ""),
     [itemId, setItemId] = useState("");
@@ -188,6 +184,7 @@ export function Editor({
           {[
             "Checklist",
             "Evidências",
+            "Achados",
             "Engajamento",
             "Dashboard",
             "Arquivo",
@@ -456,6 +453,32 @@ export function Editor({
                           )
                         }
                       />
+                      <div className="tools">
+                        <button
+                          disabled={locked}
+                          onClick={() => {
+                            const f = newFinding(item);
+                            edit((p) => insertFinding(p, f));
+                            setFindingId(f.id);
+                            setTab("Achados");
+                          }}
+                        >
+                          Criar achado a partir deste item
+                        </button>
+                        {doc.findings
+                          .filter((f) => f.itemIds.includes(item.id))
+                          .map((f) => (
+                            <button
+                              key={f.id}
+                              onClick={() => {
+                                setFindingId(f.id);
+                                setTab("Achados");
+                              }}
+                            >
+                              {f.title}
+                            </button>
+                          ))}
+                      </div>
                       <Gallery
                         owner={{
                           ids: item.evidenceIds,
@@ -534,6 +557,9 @@ export function Editor({
                 });
               }}
             />
+          )}
+          {tab === "Achados" && (
+            <Findings selected={findingId} select={setFindingId} />
           )}
           {tab === "Evidências" && <Gallery />}
           {tab === "Dashboard" && (

@@ -707,3 +707,27 @@ progress {
   max-height: none;
   max-width: none;
 }
+.findings-table {
+  width: 100%;
+  margin: 12px 0 18px;
+  text-align: left;
+  border-collapse: collapse;
+}
+.findings-table th,
+.findings-table td {
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.findings-table th {
+  color: var(--muted);
+  font-size: 13px;
+}
+.findings-table [aria-selected="true"] {
+  background: #292d2c;
+}
+.link-items {
+  padding: 10px;
+  max-height: 220px;
+  overflow: auto;
+}

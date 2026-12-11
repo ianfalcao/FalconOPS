@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { evidenceSchema } from "../evidence/model";
+import { findingSchema } from "../findings/model";
 import web from "./web-template.json";
 
 export const kinds = {
@@ -96,7 +97,7 @@ export const schema = z.looseObject({
     credentials: z.array(credential),
   }),
   sections: z.array(section),
-  findings: z.array(z.unknown()),
+  findings: z.array(findingSchema),
   evidence: z.array(evidenceSchema),
   evidenceLimitMiB: z.number().int().min(1).max(128).optional(),
   assets: z.array(z.unknown()),
