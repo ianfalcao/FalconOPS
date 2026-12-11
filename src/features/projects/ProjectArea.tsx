@@ -185,22 +185,34 @@ export function ProjectArea({
           />
         </label>
       )}
-      <div className="project-list">
+      <div className="project-list project-shelf">
         {visible.map((row) => (
           <button
             key={row.key}
             disabled={busy}
             onClick={() => run(() => open(row.key))}
           >
-            <span>
+            <span className="dossier-symbol">
+              <FolderOpen size={24} />
+            </span>
+            <span className="dossier-name">
               <b>{row.name}</b>
               <small>
                 {row.client}
                 {row.id && row.id === last ? " · Último aberto" : ""}
               </small>
             </span>
-            <span>
-              {row.progress !== undefined && <small>{row.progress}%</small>}
+            {row.progress !== undefined && (
+              <span className="card-progress">
+                <progress
+                  value={row.progress}
+                  max={100}
+                  aria-label="Progresso do engajamento"
+                />
+                {row.progress}%
+              </span>
+            )}
+            <span className="dossier-status">
               {row.problem
                 ? "Verificar documento"
                 : row.archived

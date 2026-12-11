@@ -19,3 +19,10 @@ uuid = {version="1", features= ["v4"] }
 sha2 = "0.11"
 zip = {version="4", default-features=false, features= ["deflate"] }
 libc = "0.2"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+infer = "0.22"
+percent-encoding = "2"
+arboard = { version = "3", features = ["wayland-data-control"] }
+
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+rustix = { version = "1", features = ["fs"] }

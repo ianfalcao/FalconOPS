@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod archive;
 mod commands;
+mod evidence;
 mod project;
 mod vault;
 use commands::*;
@@ -59,6 +60,10 @@ fn main() {
             project_import,
             project_export,
             backup_list,
+            evidence_import,
+            evidence_clipboard,
+            evidence_open,
+            evidence_read,
             backup_restore
         ])
         .run(tauri::generate_context!())

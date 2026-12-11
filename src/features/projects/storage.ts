@@ -1,6 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { schema, uid, progress, type Project } from "./model";
 
+import {
+  nativeEvidence,
+  previewEvidence,
+  type EvidenceFiles,
+} from "../evidence/storage";
+
 export interface Summary {
   key: string;
   name: string;
@@ -19,6 +25,7 @@ export interface Opened {
   recovered: boolean;
 }
 export interface Projects {
+  files: EvidenceFiles;
   list(): Promise<Summary[]>;
   create(project: Project): Promise<string>;
   open(key: string): Promise<Opened>;
@@ -33,6 +40,7 @@ export interface Projects {
 }
 
 export const desktopProjects: Projects = {
+  files: nativeEvidence,
   list: () => invoke("projects_list"),
   create: (document) => invoke("project_create", { document }),
   async open(key) {
@@ -73,6 +81,7 @@ export function memoryProjects(): Projects {
     docs.set(key, validated);
   }
   return {
+    files: previewEvidence(),
     async list() {
       return Array.from(docs, ([key, p]) => ({
         key,

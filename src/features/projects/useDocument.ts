@@ -16,11 +16,17 @@ export function useDocument(storage: Projects, session: Opened) {
     timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const past = useRef<Project[]>([]),
     future = useRef<Project[]>([]);
+  const importing = useRef<Promise<void>>(Promise.resolve());
+  function trackImport(task: Promise<void>) {
+    importing.current = task.catch(() => {});
+    return task;
+  }
   const flush = useCallback(() => {
     clearTimeout(timer.current);
     const task = queue.current
       .catch(() => {})
       .then(async () => {
+        await importing.current;
         while (current.current !== saved.current) {
           const snapshot = current.current;
           setStatus("Salvando…");
@@ -110,6 +116,7 @@ export function useDocument(storage: Projects, session: Opened) {
   }, [flush]);
   return {
     doc,
+    trackImport,
     edit,
     flush,
     status,
