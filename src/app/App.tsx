@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import {
   ArrowUpRight,
   Check,
@@ -10,6 +10,8 @@ import {
   HardDrive,
   Images,
   Layers3,
+  Moon,
+  Sun,
   RefreshCw,
   ShieldCheck,
 } from "lucide-react";
@@ -25,6 +27,54 @@ const files = [
   { name: "backups/", detail: "Versões anteriores", icon: Layers3 },
   { name: "report/", detail: "Relatórios exportados", icon: FileText },
 ];
+
+type Theme = "light" | "dark";
+const themeKey = "falconops:theme";
+
+function ThemeSwitch() {
+  const [theme, setTheme] = useState<Theme>(() => {
+    try {
+      return localStorage.getItem(themeKey) === "light" ? "light" : "dark";
+    } catch {
+      return "dark";
+    }
+  });
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", theme === "dark" ? "#171c19" : "#f6f1e8");
+  }, [theme]);
+
+  function select(value: Theme) {
+    setTheme(value);
+    try {
+      localStorage.setItem(themeKey, value);
+    } catch {
+      // A escolha continua válida nesta sessão quando o armazenamento está indisponível.
+    }
+  }
+
+  return (
+    <div className="theme-switch" role="group" aria-label="Tema">
+      <button
+        type="button"
+        aria-pressed={theme === "light"}
+        onClick={() => select("light")}
+      >
+        <Sun size={16} /> Claro
+      </button>
+      <button
+        type="button"
+        aria-pressed={theme === "dark"}
+        onClick={() => select("dark")}
+      >
+        <Moon size={16} /> Escuro
+      </button>
+    </div>
+  );
+}
 
 export function App({ adapter = storage }: { adapter?: StorageAdapter }) {
   const [vault, setVault] = useState<Vault | null>(null);
@@ -87,6 +137,7 @@ export function App({ adapter = storage }: { adapter?: StorageAdapter }) {
             <i />
             {preview ? "Prévia no navegador" : "Modo local"}
           </span>
+          <ThemeSwitch />
         </div>
       </header>
       <main>

@@ -17,6 +17,9 @@ body {
   background: radial-gradient(ellipse at top left, #f4e4ce, transparent 55rem);
 }
 .shell {
+  isolation: isolate;
+  position: relative;
+  overflow: clip;
   min-height: 100svh;
   display: flex;
   flex-direction: column;
@@ -181,18 +184,33 @@ aside {
   overflow: hidden;
   display: grid;
   place-items: center;
-  background:
-    repeating-radial-gradient(
-      ellipse at 110% 115%,
-      transparent 0 23px,
-      #82987645 24px 25px,
-      transparent 26px 34px
-    ),
-    linear-gradient(120deg, #344d40, #566a51);
+  background: linear-gradient(130deg, #344d40, #283c31);
+}
+.shell::before,
+.archive-art::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  aspect-ratio: 1;
+  background: center / contain no-repeat url("/falcon-watermark.svg");
+}
+.shell::before {
+  bottom: -90px;
+  right: 0;
+  z-index: -1;
+  width: min(52vw, 660px);
+  filter: brightness(0.4);
+  opacity: 0.07;
+}
+.archive-art::before {
+  width: 95%;
+  opacity: 0.09;
+  transform: rotate(-6deg);
 }
 .archive-folder {
   position: relative;
-  width: min(54%, 215px);
+  width: min(42%, 160px);
+  margin: 12% 0 0 18%;
   aspect-ratio: 1.4;
   background: #aa6c39;
   border-radius: 9px;
@@ -364,7 +382,8 @@ footer code {
     height: 110px;
   }
   .archive-folder {
-    width: 95px;
+    width: 80px;
+    margin: 8px 0 0;
   }
   main {
     padding-top: 23px;
@@ -897,4 +916,134 @@ progress {
   .editor-layout .tabs button {
     flex: none;
   }
+}
+
+.theme-switch {
+  display: flex;
+  flex-shrink: 0;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.theme-switch button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+.theme-switch button[aria-pressed="true"] {
+  background: #f3cea0;
+  color: #382b1e;
+}
+@media (max-width: 650px) {
+  .top-inner {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-block: 8px;
+  }
+  .mode {
+    order: 1;
+    margin-left: 0;
+  }
+  .theme-switch {
+    margin-left: auto;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  color: #eee7d9;
+  background: #171c19;
+  --paper: #242c26;
+  --muted: #b9beb0;
+  --line: #40493f;
+  --amber: #f5bb72;
+}
+[data-theme="dark"] body {
+  background: transparent;
+}
+[data-theme="dark"] .shell::before {
+  filter: none;
+  opacity: 0.085;
+}
+[data-theme="dark"] .top {
+  background: #202722;
+}
+[data-theme="dark"] :is(.brand, .crumb strong) {
+  color: #f4ebd9;
+}
+[data-theme="dark"] .amber {
+  color: #f4bd77;
+}
+[data-theme="dark"] .mode {
+  background: #303d30;
+  color: #c8d9c1;
+}
+[data-theme="dark"] .vault-panel {
+  background: #283d32;
+  border: 1px solid #415444;
+}
+[data-theme="dark"] .panel-foot {
+  background: #253029;
+  color: #d0d9c8;
+}
+[data-theme="dark"]
+  :is(
+    footer,
+    footer code,
+    .project-list button > span:last-child,
+    .items small
+  ) {
+  color: var(--muted);
+}
+[data-theme="dark"] .projects .primary {
+  color: #322919;
+}
+[data-theme="dark"] .projects .primary:hover {
+  background: #ffd59b;
+}
+[data-theme="dark"] .projects .secondary {
+  color: #eee7d9;
+  border-color: #798277;
+}
+[data-theme="dark"] .projects .secondary:hover,
+[data-theme="dark"] .project-list button:hover:not(:disabled) {
+  background: #374438;
+}
+[data-theme="dark"] .projects :is(input, select, textarea) {
+  background: #1c231e;
+  color: #eee7d9;
+  border-color: #72806f;
+}
+[data-theme="dark"] .projects :is(input, textarea)::placeholder {
+  color: #a6aea0;
+}
+[data-theme="dark"] :is(.items, .section-links) [aria-current],
+[data-theme="dark"] .findings-table [aria-selected="true"] {
+  background: #394636;
+}
+[data-theme="dark"] :is(.project-head, .findings-table th, .metrics b) {
+  color: #daead5;
+}
+[data-theme="dark"]
+  :is(
+    .project-head,
+    .findings-table th,
+    .metrics > div,
+    .doc-summary,
+    .evidence-grid .evidence-picture
+  ) {
+  background: #303d32;
+}
+[data-theme="dark"] .evidence-grid button {
+  background: #212923;
+}
+[data-theme="dark"] .error {
+  color: #ffb9ad;
 }
