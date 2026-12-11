@@ -102,27 +102,10 @@ export function App({ adapter = storage }: { adapter?: StorageAdapter }) {
               <HardDrive size={16} /> Área de trabalho <span>/</span>{" "}
               <strong>Vault</strong>
             </div>
-            <div className="page-title">
-              <h1>Vault local</h1>
-              <p>
-                A pasta que reúne seus engajamentos, evidências e relatórios.
-              </p>
-            </div>
-            <div className="workspace">
-              <section className="vault-panel">
-                <div className="panel-label">
-                  <HardDrive size={17} /> Armazenamento
-                </div>
-                <div className="vault-body">
-                  <div className="folder-art" aria-hidden="true">
-                    <div className="folder-drawing">
-                      <i />
-                      <b />
-                      <span>
-                        <img src="/falcon.svg" alt="" />
-                      </span>
-                    </div>
-                  </div>
+            <section className="vault-panel" aria-labelledby="vault-title">
+              <div className="vault-body">
+                <div className="vault-copy">
+                  <h1 id="vault-title">Vault local</h1>
                   <h2>
                     {vault
                       ? vault.accessible
@@ -180,45 +163,49 @@ export function App({ adapter = storage }: { adapter?: StorageAdapter }) {
                     </p>
                   )}
                 </div>
-                <div className="panel-foot" role="status">
-                  {vault?.accessible ? (
-                    <Check size={16} />
-                  ) : (
-                    <ShieldCheck size={16} />
-                  )}
-                  {busy
-                    ? "Verificando acesso…"
-                    : preview
-                      ? "A demonstração usa apenas a memória desta aba."
-                      : vault?.accessible
-                        ? "Pasta salva para a próxima abertura."
-                        : "Os dados ficam neste computador."}
-                </div>
-              </section>
-              <aside>
-                <div className="panel-label">
-                  <Layers3 size={17} /> Organização
-                </div>
-                <div className="structure">
-                  <h2>Estrutura de um engajamento</h2>
-                  <p>Cada projeto tem sua própria pasta dentro do vault.</p>
-                  <div className="tree-root">
-                    <FolderOpen size={19} /> Engajamento/
+                <div className="archive-art" aria-hidden="true">
+                  <div className="archive-folder">
+                    <div className="archive-sheet" />
+                    <div className="archive-cover">
+                      <img src="/falcon.svg" alt="" />
+                    </div>
                   </div>
-                  <ul>
-                    {files.map(({ name, detail, icon: Icon }) => (
-                      <li key={name}>
-                        <Icon size={18} />
-                        <div>
-                          <code>{name}</code>
-                          <small>{detail}</small>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
                 </div>
-              </aside>
-            </div>
+              </div>
+              <div className="panel-foot" role="status">
+                {vault?.accessible ? (
+                  <Check size={16} />
+                ) : (
+                  <ShieldCheck size={16} />
+                )}
+                {busy
+                  ? "Verificando acesso…"
+                  : preview
+                    ? "A demonstração usa apenas a memória desta aba."
+                    : vault?.accessible
+                      ? "Pasta salva para a próxima abertura."
+                      : "Os dados ficam neste computador."}
+              </div>
+            </section>
+            <section className="structure">
+              <div className="structure-head">
+                <h2>Estrutura de um engajamento</h2>
+                <p>Cada projeto tem sua própria pasta dentro do vault.</p>
+              </div>
+              <ul>
+                {files.map(({ name, detail, icon: Icon }) => (
+                  <li key={name}>
+                    <span className="file-icon">
+                      <Icon size={20} />
+                    </span>
+                    <div>
+                      <code>{name}</code>
+                      <small>{detail}</small>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
           </>
         )}
       </main>
