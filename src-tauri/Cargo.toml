@@ -22,3 +22,4 @@ libc = "0.2"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 infer = "0.22"
 percent-encoding = "2"
+arboard = { version = "3", features = ["wayland-data-control"] }

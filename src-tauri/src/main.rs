@@ -61,6 +61,8 @@ fn main() {
             project_export,
             backup_list,
             evidence_import,
+            evidence_clipboard,
+            evidence_open,
             evidence_read,
             backup_restore
         ])

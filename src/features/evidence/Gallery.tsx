@@ -87,6 +87,29 @@ export function Gallery({
       if (e) change(e);
     });
   }
+  function attach(stored: import("./model").Attachment, name: string) {
+    const id = crypto.randomUUID();
+    edit((p) => {
+      p.evidence.push({
+        ...stored,
+        id,
+        name,
+        caption: name,
+        includeInReport: true,
+        order: p.evidence.reduce((n, e) => Math.max(n, e.order + 1), 0),
+        createdAt: new Date().toISOString(),
+      });
+      owner?.links(p).push(id);
+    });
+    setSelected(id);
+  }
+  function nativePaste() {
+    if (!locked && files.clipboard)
+      void runImport(async () => {
+        const a = await files.clipboard!(projectKey, limit);
+        attach(a, "Print " + new Date().toLocaleTimeString("pt-BR") + ".png");
+      });
+  }
   async function add(incoming: File[]) {
     if (locked || !incoming.length) return;
     await runImport(async () => {
@@ -94,20 +117,7 @@ export function Gallery({
         if (file.size > limit * 1024 * 1024)
           throw new Error(file.name + " excede o limite por arquivo.");
         const stored = await files.store(projectKey, file, limit);
-        const id = crypto.randomUUID();
-        edit((p) => {
-          p.evidence.push({
-            ...stored,
-            id,
-            name: file.name,
-            caption: file.name,
-            includeInReport: true,
-            order: p.evidence.reduce((n, e) => Math.max(n, e.order + 1), 0),
-            createdAt: new Date().toISOString(),
-          });
-          owner?.links(p).push(id);
-        });
-        setSelected(id);
+        attach(stored, file.name);
       }
     });
   }
@@ -130,10 +140,33 @@ export function Gallery({
       if (pasted.length) {
         event.preventDefault();
         void add(pasted);
+      } else if (
+        files.clipboard &&
+        !event.clipboardData?.getData("text/plain") &&
+        !event.clipboardData?.getData("text/html")
+      ) {
+        event.preventDefault();
+        nativePaste();
       }
     };
+    const hotkey = (e: KeyboardEvent) => {
+      if (
+        files.clipboard &&
+        !locked &&
+        (e.ctrlKey || e.metaKey) &&
+        e.shiftKey &&
+        e.key.toLowerCase() === "v"
+      ) {
+        e.preventDefault();
+        nativePaste();
+      }
+    };
+    window.addEventListener("keydown", hotkey);
     window.addEventListener("paste", paste);
-    return () => window.removeEventListener("paste", paste);
+    return () => {
+      window.removeEventListener("keydown", hotkey);
+      window.removeEventListener("paste", paste);
+    };
   });
   const alternatives = all.filter((e) => !owner?.ids.includes(e.id));
   return (
@@ -159,6 +192,11 @@ export function Gallery({
         >
           Adicionar arquivos
         </Button>
+        {files.clipboard && (
+          <Button disabled={locked} variant="outline" onClick={nativePaste}>
+            Colar print
+          </Button>
+        )}
       </div>
       <input
         ref={input}
@@ -340,6 +378,15 @@ export function Gallery({
             SHA-256 <code>{chosen.sha256}</code>
           </small>
           <div className="tools">
+            {files.openOriginal && (
+              <button
+                onClick={() =>
+                  runImport(() => files.openOriginal!(projectKey, chosen.file))
+                }
+              >
+                Abrir original no sistema
+              </button>
+            )}
             {chosen.mime.startsWith("image/") && (
               <button
                 onClick={() => {

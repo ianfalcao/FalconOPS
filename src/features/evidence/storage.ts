@@ -3,9 +3,13 @@ import type { Attachment } from "./model";
 
 export interface EvidenceFiles {
   store(key: string, file: File, limit: number): Promise<Attachment>;
+  clipboard?(key: string, limit: number): Promise<Attachment>;
+  openOriginal?(key: string, path: string): Promise<void>;
   read(key: string, path: string): Promise<Blob>;
 }
 export const nativeEvidence: EvidenceFiles = {
+  clipboard: (key, limit) => invoke("evidence_clipboard", { key, limit }),
+  openOriginal: (key, path) => invoke("evidence_open", { key, path }),
   async store(key, file, limit) {
     const bytes = await file.arrayBuffer();
     return invoke("evidence_import", bytes, {

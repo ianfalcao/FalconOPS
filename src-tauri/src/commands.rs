@@ -180,3 +180,19 @@ pub async fn evidence_read(
     })
     .map(tauri::ipc::Response::new)
 }
+#[tauri::command]
+pub async fn evidence_clipboard(
+    state: State<'_, Sessions>,
+    key: String,
+    limit: u32,
+) -> Result<crate::evidence::Attachment> {
+    with_active(&state, &key, true, |active| {
+        crate::evidence::from_clipboard(&active.dir, limit)
+    })
+}
+#[tauri::command]
+pub async fn evidence_open(state: State<'_, Sessions>, key: String, path: String) -> Result<()> {
+    with_active(&state, &key, false, |active| {
+        crate::evidence::open_original(&active.dir, &path)
+    })
+}

@@ -132,3 +132,41 @@ mod tests {
         assert!(a.thumb.is_empty());
     }
 }
+
+pub fn from_clipboard(dir: &Path, limit: u32) -> Result<Attachment> {
+    let mut clipboard =
+        arboard::Clipboard::new().map_err(|_| "Área de transferência indisponível.")?;
+    let bitmap = clipboard
+        .get_image()
+        .map_err(|_| "A área de transferência não contém uma imagem.")?;
+    let w = u32::try_from(bitmap.width).map_err(err)?;
+    let h = u32::try_from(bitmap.height).map_err(err)?;
+    if w == 0 || h == 0 || u64::from(w) * u64::from(h) > 32_000_000 {
+        return Err("Imagem acima de 32 megapixels ou inválida.".into());
+    }
+    let image = image::RgbaImage::from_raw(w, h, bitmap.bytes.into_owned())
+        .ok_or("Imagem de clipboard inválida.")?;
+    let mut png = Cursor::new(Vec::new());
+    image.write_to(&mut png, ImageFormat::Png).map_err(err)?;
+    store(dir, png.get_ref(), "print.png", limit)
+}
+
+pub fn open_original(dir: &Path, path: &str) -> Result<()> {
+    let bytes = read(dir, path)?;
+    format(&bytes, path)?;
+    let target = dir.join(path);
+    #[cfg(target_os = "linux")]
+    let program = "xdg-open";
+    #[cfg(target_os = "macos")]
+    let program = "open";
+    #[cfg(target_os = "windows")]
+    let program = "explorer";
+    let mut child = std::process::Command::new(program)
+        .arg(target)
+        .spawn()
+        .map_err(err)?;
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
+}
