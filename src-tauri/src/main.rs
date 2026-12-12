@@ -59,6 +59,7 @@ fn main() {
             project_duplicate,
             project_import,
             project_export,
+            report_save,
             backup_list,
             evidence_import,
             evidence_clipboard,

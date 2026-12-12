@@ -196,3 +196,36 @@ pub async fn evidence_open(state: State<'_, Sessions>, key: String, path: String
         crate::evidence::open_original(&active.dir, &path)
     })
 }
+
+#[tauri::command]
+pub async fn report_save(
+    state: State<'_, Sessions>,
+    request: tauri::ipc::Request<'_>,
+) -> Result<()> {
+    let key = request
+        .headers()
+        .get("x-project")
+        .and_then(|v| v.to_str().ok())
+        .ok_or("Projeto ausente.")?;
+    let key = percent_encoding::percent_decode_str(key)
+        .decode_utf8()
+        .map_err(err)?;
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("Relatório inválido.".into());
+    };
+    let filename = match request
+        .headers()
+        .get("x-format")
+        .and_then(|v| v.to_str().ok())
+    {
+        Some("pdf") if bytes.starts_with(b"%PDF-") => "report.pdf",
+        Some("md") if bytes.starts_with(b"---\n") && std::str::from_utf8(bytes).is_ok() => {
+            "report.md"
+        }
+        _ => return Err("Formato de relatório inválido.".into()),
+    };
+    with_active(&state, &key, true, |active| {
+        let folder = project::subdir(&active.dir, "report")?;
+        project::atomic(&folder.join(filename), bytes)
+    })
+}
