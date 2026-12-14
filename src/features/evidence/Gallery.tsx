@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
-import type { Project } from "../projects/model";
+import { message, type Project } from "../projects/model";
 import { useEvidence } from "./context";
 import { Picture } from "./Picture";
 import {
@@ -57,6 +57,7 @@ export function Gallery({
     [existing, setExisting] = useState(""),
     [query, setQuery] = useState(""),
     [reportOnly, setReportOnly] = useState(false);
+  const [batch, setBatch] = useState<{ completed: number; total: number }>();
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (view && dialog.current && !dialog.current.open)
@@ -115,11 +116,34 @@ export function Gallery({
   async function add(incoming: File[]) {
     if (locked || !incoming.length) return;
     await runImport(async () => {
-      for (const file of incoming) {
-        if (file.size > limit * 1024 * 1024)
-          throw new Error(file.name + " excede o limite por arquivo.");
-        const stored = await files.store(projectKey, file, limit);
-        attach(stored, file.name);
+      const total = incoming.length;
+      try {
+        for (const [completed, file] of incoming.entries()) {
+          setBatch({ completed, total });
+          try {
+            if (file.size > limit * 1024 * 1024)
+              throw new Error(
+                "Use um arquivo de até " +
+                  limit +
+                  " MiB ou ajuste o limite na aba Evidências.",
+              );
+            const stored = await files.store(projectKey, file, limit);
+            attach(stored, file.name);
+          } catch (error) {
+            throw new Error(
+              "Importação interrompida em " +
+                file.name +
+                ". " +
+                completed +
+                " de " +
+                total +
+                " arquivos importados. " +
+                message(error),
+            );
+          }
+        }
+      } finally {
+        setBatch(undefined);
       }
     });
   }
@@ -213,6 +237,16 @@ export function Gallery({
           e.target.value = "";
         }}
       />
+      {batch && (
+        <div role="status" className="line">
+          Importando arquivo {batch.completed + 1} de {batch.total}
+          <progress
+            aria-label="Importação de evidências"
+            value={batch.completed}
+            max={batch.total}
+          />
+        </div>
+      )}
       <p>
         Cole um print ou solte arquivos aqui. Limite de {limit} MiB por arquivo.
       </p>
@@ -313,6 +347,20 @@ export function Gallery({
             Excluir selecionadas
           </button>
           <button onClick={() => setMarked([])}>Limpar seleção</button>
+        </div>
+      )}
+      {linked.length > 0 && !shown.length && (
+        <div className="line">
+          <p role="status">Nenhuma evidência corresponde aos filtros.</p>
+          <button
+            className="text-action"
+            onClick={() => {
+              setQuery("");
+              setReportOnly(false);
+            }}
+          >
+            Limpar filtros
+          </button>
         </div>
       )}
       <div className="evidence-grid">
