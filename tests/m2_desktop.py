@@ -148,7 +148,7 @@ def scenario(ui, vault):
         assert (evidence["width"], evidence["height"]) == (640, 320)
 
 
-def main(binary):
+def main(binary, scenario_fn=scenario):
     with tempfile.TemporaryDirectory(prefix="falconops-m2-") as workspace:
         root = Path(workspace)
         vault = root / "Vault de teste"
@@ -169,7 +169,7 @@ def main(binary):
                 "webkitgtk:browserOptions": {"binary": str(binary.resolve())}}}})
             ui.session = "/session/" + session["sessionId"]
             try:
-                scenario(ui, vault)
+                scenario_fn(ui, vault)
             except Exception:
                 print(ui.js("return document.body.innerText").strip()[-3500:], file=sys.stderr)
                 raise
@@ -178,7 +178,9 @@ def main(binary):
         finally:
             driver.terminate()
             driver.wait(timeout=10)
-        print("M2 validado no desktop.")
+            # O WebKit termina de gravar o cache depois que a sessão é encerrada.
+            time.sleep(0.5)
+        print("Teste desktop concluído.")
 
 
 if __name__ == "__main__":

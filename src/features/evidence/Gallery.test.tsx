@@ -1,3 +1,4 @@
+import "../projects/dialogTestSetup";
 import {
   cleanup,
   fireEvent,
@@ -63,6 +64,13 @@ it("cola três prints no item, insere a referência e confirma sua remoção", a
     },
   });
   await screen.findByText("Evidências vinculadas (3)");
+  const filter = screen.getByLabelText("Filtrar galeria");
+  fireEvent.change(filter, { target: { value: "inexistente" } });
+  expect(
+    screen.getByText("Nenhuma evidência corresponde aos filtros."),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByText("Limpar filtros"));
+  expect((filter as HTMLInputElement).value).toBe("");
   fireEvent.click(screen.getByText("Inserir nas notas"));
   expect(screen.getByRole("status").textContent).toContain("evidence://");
   fireEvent.click(screen.getByText("Excluir evidência"));

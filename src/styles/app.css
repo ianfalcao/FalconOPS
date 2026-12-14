@@ -1047,3 +1047,147 @@ progress {
 [data-theme="dark"] .error {
   color: #ffb9ad;
 }
+
+.command-palette {
+  width: min(540px, 92vw);
+  margin: 12vh auto auto;
+  padding: 12px 20px;
+  background: var(--paper);
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 18px 60px #0004;
+}
+.command-palette::backdrop {
+  background: #101a17aa;
+}
+.command-palette ul {
+  max-height: 48vh;
+  overflow: auto;
+  margin-block: 10px;
+}
+.command-palette li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.command-palette li:hover {
+  text-decoration: underline;
+}
+.command-palette li[aria-selected="true"] {
+  background: #f3cea0;
+  color: #382b1e;
+}
+.command-palette li[aria-selected="true"] small {
+  color: inherit;
+}
+.command-palette small {
+  flex-shrink: 0;
+}
+.command-palette p {
+  font-size: 13px;
+  padding-block: 6px;
+}
+
+.first-steps {
+  text-align: left;
+  list-style: decimal;
+  padding-left: 1.5rem;
+  font-size: 14px;
+  line-height: 1.9;
+  color: var(--muted);
+}
+.projects dialog.confirmation {
+  width: min(440px, 92vw);
+  margin: auto;
+  color: inherit;
+}
+dialog.confirmation::backdrop {
+  background: #101a17aa;
+}
+.projects dialog.confirmation h3 {
+  margin-top: 0;
+}
+
+.toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 10;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 14px 18px;
+  width: max-content;
+  max-width: min(420px, 90vw);
+  border: 1px solid var(--line);
+  border-left: 4px solid #81ad83;
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 10px 36px #0003;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.toast[role="alert"] {
+  border-left-color: #db705b;
+}
+.toast button {
+  cursor: pointer;
+}
+.toast svg {
+  flex-shrink: 0;
+}
+.state-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.state-label::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #858e98;
+}
+.state-label[data-state="critical"]::before,
+.state-label[data-state="blocked"]::before {
+  background: #da5148;
+}
+.state-label[data-state="high"]::before {
+  background: #e68642;
+}
+.state-label[data-state="medium"]::before {
+  background: #d5ac32;
+}
+.state-label[data-state="low"]::before,
+.state-label[data-state="done"]::before {
+  background: #4baf77;
+}
+.state-label[data-state="doing"]::before {
+  background: #518edc;
+}
+.state-label[data-state="na"]::before {
+  background: #c9ccd0;
+}
+.block-table {
+  overflow-x: auto;
+}
+.block-table table {
+  width: 100%;
+}
+.block-table td {
+  min-width: 125px;
+  padding: 3px;
+}
+.block-table tr:first-child input {
+  font-weight: 600;
+}
+.command legend {
+  padding-inline: 6px;
+  font-weight: 600;
+}

@@ -1,3 +1,4 @@
+import { useNotifications } from "../../components/ui/Notifications";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -5,6 +6,7 @@ import { message, type Project } from "./model";
 import type { Opened, Projects } from "./storage";
 
 export function useDocument(storage: Projects, session: Opened) {
+  const notify = useNotifications();
   const [doc, setDoc] = useState(session.project),
     current = useRef(doc),
     saved = useRef(doc);
@@ -21,30 +23,36 @@ export function useDocument(storage: Projects, session: Opened) {
     importing.current = task.catch(() => {});
     return task;
   }
-  const flush = useCallback(() => {
-    clearTimeout(timer.current);
-    const task = queue.current
-      .catch(() => {})
-      .then(async () => {
-        await importing.current;
-        while (current.current !== saved.current) {
-          const snapshot = current.current;
-          setStatus("Salvando…");
-          try {
-            await storage.save(session.key, snapshot);
-            saved.current = snapshot;
-            setError("");
-          } catch (e) {
-            setStatus("Falha ao salvar");
-            setError(message(e));
-            throw e;
+  const flush = useCallback(
+    (announce = false) => {
+      clearTimeout(timer.current);
+      const task = queue.current
+        .catch(() => {})
+        .then(async () => {
+          await importing.current;
+          while (current.current !== saved.current) {
+            const snapshot = current.current;
+            setStatus("Salvando…");
+            try {
+              await storage.save(session.key, snapshot);
+              saved.current = snapshot;
+              setError("");
+            } catch (e) {
+              setStatus("Falha ao salvar");
+              setError(message(e));
+              throw e;
+            }
           }
-        }
-        if (!session.readOnly) setStatus("Salvo");
-      });
-    queue.current = task;
-    return task;
-  }, [session.key, session.readOnly, storage]);
+          if (!session.readOnly) {
+            setStatus("Salvo");
+            if (announce) notify({ text: "Projeto salvo." });
+          }
+        });
+      queue.current = task;
+      return task;
+    },
+    [session.key, session.readOnly, storage, notify],
+  );
   function mark(next: Project) {
     next = { ...next, updatedAt: new Date().toISOString() };
     current.current = next;

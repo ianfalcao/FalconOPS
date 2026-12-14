@@ -1,3 +1,4 @@
+import { useNotifications } from "../components/ui/Notifications";
 import { useEffect, useLayoutEffect, useState } from "react";
 import {
   ArrowUpRight,
@@ -80,6 +81,7 @@ export function App({ adapter = storage }: { adapter?: StorageAdapter }) {
   const [vault, setVault] = useState<Vault | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
+  useNotifications(error);
   const [projects, setProjects] = useState(false);
   const [demoProjects] = useState(memoryProjects);
   const preview = adapter.mode === "preview";

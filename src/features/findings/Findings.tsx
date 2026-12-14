@@ -1,3 +1,4 @@
+import { Confirmation } from "../../components/ui/Confirmation";
 import { useState, lazy, Suspense } from "react";
 import { Button } from "../../components/ui/button";
 import { useEvidence } from "../evidence/context";
@@ -121,7 +122,11 @@ export function Findings({
                     {x.title || "Sem título"}
                   </button>
                 </td>
-                <td>{severities[x.severity]}</td>
+                <td>
+                  <span className="state-label" data-state={x.severity}>
+                    {severities[x.severity]}
+                  </span>
+                </td>
                 <td>{findingStatuses[x.status]}</td>
               </tr>
             ))}
@@ -376,19 +381,17 @@ export function Findings({
                 </button>
               </div>
               {deleting === f.id && (
-                <div className="confirmation">
-                  <p>Excluir o achado e remover seus vínculos?</p>
-                  <Button
-                    onClick={() => {
-                      edit((p) => removeFinding(p, f.id));
-                      select("");
-                      setDeleting("");
-                    }}
-                  >
-                    Confirmar exclusão do achado
-                  </Button>{" "}
-                  <button onClick={() => setDeleting("")}>Cancelar</button>
-                </div>
+                <Confirmation
+                  title="Excluir o achado e remover seus vínculos?"
+                  disabled={locked}
+                  action="Confirmar exclusão do achado"
+                  onCancel={() => setDeleting("")}
+                  onConfirm={() => {
+                    edit((p) => removeFinding(p, f.id));
+                    select("");
+                    setDeleting("");
+                  }}
+                />
               )}
             </fieldset>
           </section>

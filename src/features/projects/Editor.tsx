@@ -1,7 +1,11 @@
-import { useEffect, useState } from "react";
+import { useNotifications } from "../../components/ui/Notifications";
+import { Confirmation } from "../../components/ui/Confirmation";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   Check,
+  CircleAlert,
+  Clock,
   ClipboardList,
   Save,
   Images,
@@ -38,6 +42,8 @@ import { newFinding, insertFinding } from "../findings/model";
 import { Gallery } from "../evidence/Gallery";
 import { EvidenceContext } from "../evidence/context";
 
+import { SectionBlocks } from "./SectionBlocks";
+import { CommandPalette, type Command } from "./CommandPalette";
 import { ReportSettings } from "../report/ReportSettings";
 
 const destinations = [
@@ -87,6 +93,10 @@ export function Editor({
     canUndo,
     canRedo,
   } = useDocument(storage, session);
+  const [blocksOpen, setBlocksOpen] = useState(false);
+  const [palette, setPalette] = useState(false);
+  const [assetId, setAssetId] = useState("");
+  const [previewRequest, requestPreview] = useState(0);
   const [evidenceId, setEvidenceId] = useState("");
   const [findingId, setFindingId] = useState("");
   const [tab, setTab] = useState("Checklist"),
@@ -97,6 +107,7 @@ export function Editor({
     [notice, setNotice] = useState(
       session.recovered ? "Última versão válida recuperada do backup." : "",
     );
+  useNotifications(saveError || error, notice);
   const [confirm, setConfirm] = useState(""),
     [typed, setTyped] = useState(""),
     [backups, setBackups] = useState<string[]>([]),
@@ -108,8 +119,34 @@ export function Editor({
   const items = doc.sections.flatMap((s) => s.items),
     pct = progress(items),
     locked = busy || session.readOnly;
+  const query = filter.trim().toLocaleLowerCase();
+  const visibleItems =
+    section?.items.filter(
+      (i) =>
+        !query ||
+        [i.title, statuses[i.status], priorities[i.priority], ...i.tags]
+          .join(" ")
+          .toLocaleLowerCase()
+          .includes(query),
+    ) ?? [];
+  function moveItem(delta: number) {
+    if (
+      !item ||
+      !section ||
+      !section.items[section.items.indexOf(item) + delta]
+    )
+      return;
+    modify((s) =>
+      move(
+        s.items,
+        s.items.findIndex((i) => i.id === item.id),
+        delta,
+      ),
+    );
+  }
   async function run(action: () => Promise<void>) {
     setBusy(true);
+    setNotice("");
     setError("");
     try {
       await action();
@@ -126,29 +163,164 @@ export function Editor({
         if (s) change(s);
       });
   }
+  const sectionTitle = useRef<HTMLInputElement>(null);
+  function addSection() {
+    setFilter("");
+    const s = newSection("Nova seção", doc.sections.length);
+    edit((p) => p.sections.push(s));
+    setSectionId(s.id);
+    setItemId("");
+    requestAnimationFrame(() => {
+      sectionTitle.current?.focus();
+      sectionTitle.current?.select();
+    });
+  }
+  function addItem() {
+    if (!section) return;
+    const i = newItem("Novo item", section.items.length);
+    modify((s) => {
+      s.items.push(i);
+      s.collapsed = false;
+    });
+    setFilter("");
+    setItemId(i.id);
+  }
   async function close() {
     await flush();
     await storage.close(session.key);
     onClosed();
   }
+  function previewReport() {
+    setTab("Relatório");
+    requestPreview((n) => n + 1);
+  }
+  function exportProject() {
+    const exportFile = storage.exportFile;
+    if (!exportFile) return;
+    void run(async () => {
+      await flush();
+      if (await exportFile(session.key)) setNotice("Pacote exportado.");
+    });
+  }
+  const commands: Command[] = destinations.map(([label]) => ({
+    label,
+    hint: "Abrir",
+    execute: () => run(() => changeTab(label)),
+  }));
+  commands.push({
+    label: "Pré-visualizar relatório",
+    hint: "Ctrl+P",
+    execute: previewReport,
+  });
+  if (storage.exportFile)
+    commands.push({
+      label: "Exportar projeto",
+      hint: "Ctrl+E",
+      execute: exportProject,
+    });
+  if (!locked) {
+    commands.push({
+      label: "Salvar projeto",
+      hint: "Ctrl+S",
+      execute: () => run(() => flush(true)),
+    });
+    if (tab === "Checklist") {
+      commands.push({
+        label: "Nova seção",
+        hint: "Ctrl+Shift+N",
+        execute: addSection,
+      });
+      if (section)
+        commands.push({ label: "Novo item", hint: "Ctrl+N", execute: addItem });
+    }
+  }
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (!busy && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+    function handler(e: KeyboardEvent) {
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        busy ||
+        palette ||
+        document.querySelector("dialog[open]")
+      )
+        return;
+      if (confirm) return;
+      const editing =
+        e.target instanceof HTMLElement &&
+        (e.target.isContentEditable ||
+          e.target.matches("input,textarea,select"));
+      const control = e.ctrlKey || e.metaKey;
+      if (
+        e.key === "/" &&
+        tab === "Checklist" &&
+        section &&
+        !editing &&
+        !locked &&
+        !control &&
+        !e.altKey
+      ) {
         e.preventDefault();
-        setConfirm("");
-        setTab("Busca");
+        setBlocksOpen(true);
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-        e.preventDefault();
-        void flush().catch(() => {});
+      if (
+        !locked &&
+        tab === "Checklist" &&
+        !editing &&
+        !e.shiftKey &&
+        !control &&
+        item
+      ) {
+        if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+          e.preventDefault();
+          moveItem(e.key === "ArrowUp" ? -1 : 1);
+          return;
+        }
+        if (!e.altKey && e.key === "Delete") {
+          e.preventDefault();
+          request("item");
+          return;
+        }
       }
-    };
+      if (!control || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === "z" && !editing && !locked && tab === "Checklist")
+        undo(e.shiftKey);
+      else if (
+        key === "enter" &&
+        !e.shiftKey &&
+        !locked &&
+        tab === "Checklist" &&
+        item
+      ) {
+        if (!e.repeat)
+          modify((s) => {
+            const selected = s.items.find((i) => i.id === item.id)!;
+            selected.status = selected.status === "done" ? "todo" : "done";
+          });
+      } else if (key === "k") setPalette(true);
+      else if (key === "s") void flush(true).catch(() => {});
+      else if (key === "p") previewReport();
+      else if (key === "e" && storage.exportFile) exportProject();
+      else if (
+        key === "n" &&
+        tab === "Checklist" &&
+        !locked &&
+        (section || e.shiftKey)
+      ) {
+        if (!e.repeat) {
+          if (e.shiftKey) addSection();
+          else addItem();
+        }
+      } else return;
+      e.preventDefault();
+    }
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [flush, busy]);
+  });
   async function changeTab(t: string) {
     setConfirm("");
+    setAssetId("");
     setTab(t);
     if (t === "Arquivo") {
       await flush();
@@ -172,6 +344,10 @@ export function Editor({
     if (t.kind === "evidence") {
       setTab("Evidências");
       setEvidenceId(t.id);
+    }
+    if (t.kind === "asset") {
+      setAssetId(t.id);
+      setTab("Busca");
     }
     if (t.kind === "scope") setTab("Engajamento");
   }
@@ -199,14 +375,33 @@ export function Editor({
       }}
     >
       <div className="projects editor">
-        <button
-          className="text-action"
-          disabled={busy}
-          onClick={() => run(close)}
-        >
-          <ArrowLeft size={15} />
-          Engajamentos
-        </button>
+        {palette && (
+          <CommandPalette
+            project={doc}
+            commands={commands}
+            close={() => setPalette(false)}
+            openResult={openResult}
+          />
+        )}
+        <div className="flex items-center justify-between">
+          <button
+            className="text-action"
+            disabled={busy}
+            onClick={() => run(close)}
+          >
+            <ArrowLeft size={15} />
+            Engajamentos
+          </button>
+          <button
+            className="text-action"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Control+k"
+            disabled={busy || !!confirm}
+            onClick={() => setPalette(true)}
+          >
+            <SearchIcon size={16} /> Comandos <kbd>Ctrl+K</kbd>
+          </button>
+        </div>
         <div className="project-head">
           <div>
             <small>
@@ -215,12 +410,18 @@ export function Editor({
             <h1>{doc.meta.name}</h1>
           </div>
           <div className="save-state" role="status">
-            <Check size={15} />
+            {saveError ? (
+              <CircleAlert size={15} />
+            ) : status === "Salvo" ? (
+              <Check size={15} />
+            ) : (
+              <Clock size={15} />
+            )}
             {status}
             <Button
               disabled={locked}
               variant="outline"
-              onClick={() => run(flush)}
+              onClick={() => run(() => flush(true))}
             >
               <Save size={14} />
               Salvar
@@ -229,7 +430,16 @@ export function Editor({
         </div>
         {(error || saveError) && (
           <p className="error" role="alert">
-            {error || saveError}
+            {saveError || error}
+            {saveError && (
+              <Button
+                variant="outline"
+                disabled={locked}
+                onClick={() => run(() => flush(true))}
+              >
+                Tentar salvar novamente
+              </Button>
+            )}
           </p>
         )}
         {notice && <p role="status">{notice}</p>}
@@ -248,12 +458,52 @@ export function Editor({
           </nav>
           <div className="document-page">
             {confirm && (
-              <div
-                className="box confirmation"
-                role="group"
-                aria-label="Confirmação"
+              <Confirmation
+                title={deleteMessage}
+                busy={busy}
+                onCancel={() => setConfirm("")}
+                disabled={
+                  locked || (confirm === "project" && typed !== doc.meta.name)
+                }
+                onConfirm={() =>
+                  run(async () => {
+                    if (confirm === "project") {
+                      await flush();
+                      await storage.remove(session.key, typed);
+                      onClosed();
+                      return;
+                    }
+                    if (confirm === "restore") {
+                      await flush();
+                      restored(await storage.restore(session.key, backup));
+                      setBackups(await storage.backups(session.key));
+                      setNotice("Backup restaurado.");
+                    }
+                    if (confirm === "item" && item && section)
+                      edit((p) => {
+                        const s = p.sections.find((s) => s.id === section.id)!;
+                        s.items = s.items.filter((i) => i.id !== item.id);
+                        unlink(p, [item.id]);
+                      });
+                    if (confirm === "section" && section)
+                      edit((p) => {
+                        p.sections = p.sections.filter(
+                          (s) => s.id !== section.id,
+                        );
+                        unlink(
+                          p,
+                          section.items.map((i) => i.id),
+                        );
+                      });
+                    setConfirm("");
+                  })
+                }
               >
-                <h3>{deleteMessage}</h3>
+                {(error || saveError) && (
+                  <p role="alert" className="error">
+                    {saveError || error}
+                  </p>
+                )}
                 {confirm === "project" && (
                   <label>
                     Digite o nome do projeto para confirmar
@@ -264,55 +514,7 @@ export function Editor({
                     />
                   </label>
                 )}
-                <div className="actions">
-                  <Button
-                    disabled={
-                      locked ||
-                      (confirm === "project" && typed !== doc.meta.name)
-                    }
-                    onClick={() =>
-                      run(async () => {
-                        if (confirm === "project") {
-                          await flush();
-                          await storage.remove(session.key, typed);
-                          onClosed();
-                          return;
-                        }
-                        if (confirm === "restore") {
-                          await flush();
-                          restored(await storage.restore(session.key, backup));
-                          setBackups(await storage.backups(session.key));
-                          setNotice("Backup restaurado.");
-                        }
-                        if (confirm === "item" && item && section)
-                          edit((p) => {
-                            const s = p.sections.find(
-                              (s) => s.id === section.id,
-                            )!;
-                            s.items = s.items.filter((i) => i.id !== item.id);
-                            unlink(p, [item.id]);
-                          });
-                        if (confirm === "section" && section)
-                          edit((p) => {
-                            p.sections = p.sections.filter(
-                              (s) => s.id !== section.id,
-                            );
-                            unlink(
-                              p,
-                              section.items.map((i) => i.id),
-                            );
-                          });
-                        setConfirm("");
-                      })
-                    }
-                  >
-                    Confirmar
-                  </Button>
-                  <Button variant="outline" onClick={() => setConfirm("")}>
-                    Cancelar
-                  </Button>
-                </div>
-              </div>
+              </Confirmation>
             )}
             <fieldset disabled={busy || !!confirm} className="tab-content">
               {tab === "Checklist" && (
@@ -322,7 +524,11 @@ export function Editor({
                     <span>
                       {doc.sections.length} seções · {items.length} itens
                     </span>
-                    <progress value={pct} max={100} />
+                    <progress
+                      aria-label="Progresso do checklist"
+                      value={pct}
+                      max={100}
+                    />
                     <b>{pct}%</b>
                     <div className="history">
                       <button
@@ -365,15 +571,7 @@ export function Editor({
                       <button
                         disabled={locked}
                         className="text-action pad"
-                        onClick={() => {
-                          const s = newSection(
-                            "Nova seção",
-                            doc.sections.length,
-                          );
-                          edit((p) => p.sections.push(s));
-                          setSectionId(s.id);
-                          setItemId("");
-                        }}
+                        onClick={addSection}
                       >
                         + Nova seção
                       </button>
@@ -385,6 +583,7 @@ export function Editor({
                             <label>
                               Seção selecionada
                               <input
+                                ref={sectionTitle}
                                 aria-label="Título da seção"
                                 disabled={locked}
                                 value={section.title}
@@ -450,51 +649,56 @@ export function Editor({
                                 />
                               </label>
                               <div className="items">
-                                {section.items
-                                  .filter((i) =>
-                                    [
-                                      i.title,
-                                      statuses[i.status],
-                                      priorities[i.priority],
-                                      ...i.tags,
-                                    ]
-                                      .join(" ")
-                                      .toLocaleLowerCase()
-                                      .includes(filter.toLocaleLowerCase()),
-                                  )
-                                  .map((i) => (
-                                    <button
-                                      key={i.id}
-                                      aria-current={
-                                        item?.id === i.id ? "true" : undefined
-                                      }
-                                      onClick={() => setItemId(i.id)}
+                                {!visibleItems.length && (
+                                  <p role="status">
+                                    {query
+                                      ? "Nenhum item corresponde ao filtro."
+                                      : "Esta seção ainda não tem itens."}
+                                  </p>
+                                )}
+                                {visibleItems.map((i) => (
+                                  <button
+                                    key={i.id}
+                                    aria-current={
+                                      item?.id === i.id ? "true" : undefined
+                                    }
+                                    onClick={() => setItemId(i.id)}
+                                  >
+                                    <span>{i.title || "Sem título"}</span>
+                                    <small
+                                      className="state-label"
+                                      data-state={i.status}
                                     >
-                                      <span>{i.title || "Sem título"}</span>
-                                      <small>{statuses[i.status]}</small>
-                                    </button>
-                                  ))}
+                                      {statuses[i.status]}
+                                    </small>
+                                  </button>
+                                ))}
                               </div>
                             </>
                           )}
                           <button
                             className="text-action"
                             disabled={locked}
-                            onClick={() => {
-                              const i = newItem(
-                                "Novo item",
-                                section.items.length,
-                              );
-                              modify((s) => {
-                                s.items.push(i);
-                                s.collapsed = false;
-                              });
-                              setFilter("");
-                              setItemId(i.id);
-                            }}
+                            onClick={addItem}
                           >
                             + Adicionar item
                           </button>
+                          <button
+                            className="text-action"
+                            aria-haspopup="dialog"
+                            disabled={locked}
+                            onClick={() => setBlocksOpen(true)}
+                          >
+                            Inserir bloco <kbd>/</kbd>
+                          </button>
+                          <SectionBlocks
+                            key={section.id}
+                            section={section}
+                            modify={modify}
+                            addItem={addItem}
+                            open={blocksOpen}
+                            close={() => setBlocksOpen(false)}
+                          />
                         </div>
                       ) : (
                         <div className="box empty">
@@ -506,6 +710,7 @@ export function Editor({
                         <>
                           <ItemDetails
                             key={item.id}
+                            addItem={addItem}
                             item={item}
                             disabled={locked}
                             edit={(change) =>
@@ -584,17 +789,7 @@ export function Editor({
                                     section.items.indexOf(item) + d
                                   ]
                                 }
-                                onClick={() =>
-                                  modify((s) =>
-                                    move(
-                                      s.items,
-                                      s.items.findIndex(
-                                        (i) => i.id === item.id,
-                                      ),
-                                      d,
-                                    ),
-                                  )
-                                }
+                                onClick={() => moveItem(d)}
                               >
                                 {d < 0 ? "Subir item" : "Descer item"}
                               </button>
@@ -628,14 +823,29 @@ export function Editor({
                 <Findings selected={findingId} select={setFindingId} />
               )}
               {tab === "Evidências" && <Gallery focusId={evidenceId} />}
-              {tab === "Busca" && <Search open={openResult} />}
+              {tab === "Busca" && (
+                <Search
+                  key={assetId}
+                  initialAsset={assetId}
+                  open={openResult}
+                />
+              )}
               {tab === "Relatório" && (
-                <ReportSettings project={doc} edit={edit} disabled={locked} />
+                <ReportSettings
+                  previewRequest={previewRequest}
+                  consumeRequest={() => requestPreview(0)}
+                  flush={flush}
+                  run={run}
+                />
               )}
               {tab === "Dashboard" && (
                 <div className="box">
                   <h2>Progresso global · {pct}%</h2>
-                  <progress value={pct} max={100} />
+                  <progress
+                    aria-label="Progresso do checklist"
+                    value={pct}
+                    max={100}
+                  />
                   <div className="metrics">
                     {Object.entries(statuses).map(([k, v]) => (
                       <div key={k}>
@@ -662,16 +872,7 @@ export function Editor({
                   <h2>Arquivo do projeto</h2>
                   <div className="actions">
                     {storage.exportFile && (
-                      <Button
-                        variant="outline"
-                        onClick={() =>
-                          run(async () => {
-                            await flush();
-                            if (await storage.exportFile!(session.key))
-                              setNotice("Pacote exportado.");
-                          })
-                        }
-                      >
+                      <Button variant="outline" onClick={exportProject}>
                         Exportar .falconops
                       </Button>
                     )}

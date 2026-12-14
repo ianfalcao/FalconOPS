@@ -1,6 +1,8 @@
+import { useNotifications } from "../../components/ui/Notifications";
+import { Confirmation } from "../../components/ui/Confirmation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
-import type { Project } from "../projects/model";
+import { message, type Project } from "../projects/model";
 import { useEvidence } from "./context";
 import { Picture } from "./Picture";
 import {
@@ -49,6 +51,7 @@ export function Gallery({
   focusId?: string;
 }) {
   const { doc, edit, files, projectKey, locked, runImport } = useEvidence();
+  const notify = useNotifications();
   const [selected, setSelected] = useState(""),
     [deleting, setDeleting] = useState<string[]>([]),
     [marked, setMarked] = useState<string[]>([]),
@@ -57,6 +60,7 @@ export function Gallery({
     [existing, setExisting] = useState(""),
     [query, setQuery] = useState(""),
     [reportOnly, setReportOnly] = useState(false);
+  const [batch, setBatch] = useState<{ completed: number; total: number }>();
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (view && dialog.current && !dialog.current.open)
@@ -110,16 +114,46 @@ export function Gallery({
       void runImport(async () => {
         const a = await files.clipboard!(projectKey, limit);
         attach(a, "Print " + new Date().toLocaleTimeString("pt-BR") + ".png");
+        notify({ text: "Imagem importada." });
       });
   }
   async function add(incoming: File[]) {
     if (locked || !incoming.length) return;
     await runImport(async () => {
-      for (const file of incoming) {
-        if (file.size > limit * 1024 * 1024)
-          throw new Error(file.name + " excede o limite por arquivo.");
-        const stored = await files.store(projectKey, file, limit);
-        attach(stored, file.name);
+      const total = incoming.length;
+      try {
+        for (const [completed, file] of incoming.entries()) {
+          setBatch({ completed, total });
+          try {
+            if (file.size > limit * 1024 * 1024)
+              throw new Error(
+                "Use um arquivo de até " +
+                  limit +
+                  " MiB ou ajuste o limite na aba Evidências.",
+              );
+            const stored = await files.store(projectKey, file, limit);
+            attach(stored, file.name);
+          } catch (error) {
+            throw new Error(
+              "Importação interrompida em " +
+                file.name +
+                ". " +
+                completed +
+                " de " +
+                total +
+                " arquivos importados. " +
+                message(error),
+            );
+          }
+        }
+        notify({
+          text:
+            total === 1
+              ? "Evidência importada."
+              : total + " evidências importadas.",
+        });
+      } finally {
+        setBatch(undefined);
       }
     });
   }
@@ -213,6 +247,16 @@ export function Gallery({
           e.target.value = "";
         }}
       />
+      {batch && (
+        <div role="status" className="line">
+          Importando arquivo {batch.completed + 1} de {batch.total}
+          <progress
+            aria-label="Importação de evidências"
+            value={batch.completed}
+            max={batch.total}
+          />
+        </div>
+      )}
       <p>
         Cole um print ou solte arquivos aqui. Limite de {limit} MiB por arquivo.
       </p>
@@ -313,6 +357,20 @@ export function Gallery({
             Excluir selecionadas
           </button>
           <button onClick={() => setMarked([])}>Limpar seleção</button>
+        </div>
+      )}
+      {linked.length > 0 && !shown.length && (
+        <div className="line">
+          <p role="status">Nenhuma evidência corresponde aos filtros.</p>
+          <button
+            className="text-action"
+            onClick={() => {
+              setQuery("");
+              setReportOnly(false);
+            }}
+          >
+            Limpar filtros
+          </button>
         </div>
       )}
       <div className="evidence-grid">
@@ -483,25 +541,22 @@ export function Gallery({
         </div>
       )}
       {deleting.length > 0 && (
-        <div className="confirmation">
+        <Confirmation
+          title={"Excluir evidências do projeto (" + deleting.length + ")?"}
+          disabled={locked}
+          action="Confirmar exclusão"
+          onCancel={() => setDeleting([])}
+          onConfirm={() => {
+            edit((p) => deleting.forEach((id) => erase(p, id)));
+            setMarked((ids) => ids.filter((id) => !deleting.includes(id)));
+            setDeleting([]);
+          }}
+        >
           <p>
-            Excluir {deleting.length} evidência(s) do projeto? Seus vínculos
-            serão removidos e as referências nas notas serão substituídas.
+            Os vínculos serão removidos e as referências nas notas serão
+            substituídas.
           </p>
-          <Button
-            disabled={locked}
-            onClick={() => {
-              edit((p) => deleting.forEach((id) => erase(p, id)));
-              setMarked((ids) => ids.filter((id) => !deleting.includes(id)));
-              setDeleting([]);
-            }}
-          >
-            Confirmar exclusão
-          </Button>{" "}
-          <Button variant="outline" onClick={() => setDeleting([])}>
-            Cancelar
-          </Button>
-        </div>
+        </Confirmation>
       )}
       {opened && (
         <dialog
