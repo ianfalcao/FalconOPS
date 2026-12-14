@@ -87,6 +87,7 @@ export function Editor({
     canUndo,
     canRedo,
   } = useDocument(storage, session);
+  const [previewRequest, requestPreview] = useState(0);
   const [evidenceId, setEvidenceId] = useState("");
   const [findingId, setFindingId] = useState("");
   const [tab, setTab] = useState("Checklist"),
@@ -133,6 +134,14 @@ export function Editor({
   }
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") {
+        e.preventDefault();
+        if (!busy && !confirm) {
+          setTab("Relatório");
+          requestPreview((n) => n + 1);
+        }
+        return;
+      }
       if (!busy && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setConfirm("");
@@ -146,7 +155,7 @@ export function Editor({
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [flush, busy]);
+  }, [flush, busy, confirm]);
   async function changeTab(t: string) {
     setConfirm("");
     setTab(t);
@@ -630,7 +639,12 @@ export function Editor({
               {tab === "Evidências" && <Gallery focusId={evidenceId} />}
               {tab === "Busca" && <Search open={openResult} />}
               {tab === "Relatório" && (
-                <ReportSettings project={doc} edit={edit} disabled={locked} />
+                <ReportSettings
+                  previewRequest={previewRequest}
+                  consumeRequest={() => requestPreview(0)}
+                  flush={flush}
+                  run={run}
+                />
               )}
               {tab === "Dashboard" && (
                 <div className="box">
