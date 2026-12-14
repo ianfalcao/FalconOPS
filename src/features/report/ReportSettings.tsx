@@ -140,11 +140,12 @@ export function ReportSettings({
         !project.evidence.some((e) => e.includeInReport)) && (
         <p>Nenhuma evidência selecionada para o relatório.</p>
       )}
-      <div className="actions">
+      <div className="actions" role="group" aria-label="Prévia e exportação">
         <Button onClick={() => run(generate)}>Pré-visualizar relatório</Button>
         {current && desktop && (
           <>
             <Button
+              autoFocus
               variant="outline"
               disabled={locked}
               onClick={() => run(() => save("md"))}

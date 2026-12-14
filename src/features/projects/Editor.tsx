@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   Check,
@@ -165,12 +165,17 @@ export function Editor({
         if (s) change(s);
       });
   }
+  const sectionTitle = useRef<HTMLInputElement>(null);
   function addSection() {
     setFilter("");
     const s = newSection("Nova seção", doc.sections.length);
     edit((p) => p.sections.push(s));
     setSectionId(s.id);
     setItemId("");
+    requestAnimationFrame(() => {
+      sectionTitle.current?.focus();
+      sectionTitle.current?.select();
+    });
   }
   function addItem() {
     if (!section) return;
@@ -591,6 +596,7 @@ export function Editor({
                             <label>
                               Seção selecionada
                               <input
+                                ref={sectionTitle}
                                 aria-label="Título da seção"
                                 disabled={locked}
                                 value={section.title}

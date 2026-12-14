@@ -56,6 +56,7 @@ export function CommandPalette({
       ?.scrollIntoView?.({ block: "nearest" });
   }, [active, query]);
   function choose(command: Command) {
+    dialog.current?.close();
     close();
     command.execute();
   }

@@ -1,4 +1,4 @@
-import { useState, lazy, Suspense } from "react";
+import { useEffect, useRef, useState, lazy, Suspense } from "react";
 const NotesPreview = lazy(() => import("./NotesPreview"));
 import { Button } from "../../components/ui/button";
 import { priorities, statuses, uid, type Item } from "./model";
@@ -12,6 +12,14 @@ export function ItemDetails({
   edit: (change: (item: Item) => void) => void;
   disabled: boolean;
 }) {
+  const title = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      title.current?.focus();
+      title.current?.select();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const [preview, setPreview] = useState(false),
     [copied, setCopied] = useState("");
   return (
@@ -21,6 +29,7 @@ export function ItemDetails({
         <label>
           Título do item
           <input
+            ref={title}
             value={item.title}
             onChange={(e) =>
               edit((i) => {
