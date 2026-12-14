@@ -2,6 +2,10 @@
 import {
   Document,
   Font,
+  Svg,
+  Path,
+  Link,
+  StyleSheet,
   Image,
   Page,
   Text,
@@ -10,29 +14,193 @@ import {
 } from "@react-pdf/renderer";
 import inter from "@fontsource/inter/files/inter-latin-400-normal.woff?url";
 import bold from "@fontsource/inter/files/inter-latin-700-normal.woff?url";
-import { verifiedAttachment, type Report } from "./engine";
+import { metadata, verifiedAttachment, type Report } from "./engine";
 import type { Evidence } from "../evidence/model";
 
 Font.register({
   family: "Inter",
   fonts: [{ src: inter }, { src: bold, fontWeight: 700 }],
 });
-const green = "#254437";
-const pageStyle = {
-  fontFamily: "Inter",
-  fontSize: 10,
-  lineHeight: 1.5,
-  padding: 48,
-  paddingVertical: 65,
-  color: "#242f28",
+const green = "#183c34";
+const accent = "#b26b28";
+const muted = "#52655f";
+const line = "#dce5e1";
+const severityColor: Record<string, string> = {
+  Crítica: "#932d47",
+  Alta: "#af4524",
+  Média: "#936211",
+  Baixa: "#286650",
+  Informativa: "#35587a",
 };
-const heading = {
-  fontWeight: 700,
-  color: green,
-  fontSize: 16,
-  marginTop: 14,
-  marginBottom: 6,
-};
+const styles = StyleSheet.create({
+  page: {
+    fontFamily: "Inter",
+    fontSize: 10,
+    color: "#253b35",
+    paddingHorizontal: 46,
+    paddingTop: 60,
+    paddingBottom: 62,
+  },
+  masthead: {
+    backgroundColor: green,
+    color: "#ffffff",
+    paddingHorizontal: 46,
+    paddingVertical: 36,
+    borderBottomWidth: 4,
+    borderBottomColor: "#e7b46e",
+  },
+  brand: { flexDirection: "row", alignItems: "center", gap: 8 },
+  eyebrow: { fontSize: 8, fontWeight: 700, letterSpacing: 1.1, color: muted },
+  title: { fontWeight: 700, fontSize: 30, lineHeight: 1.25, marginTop: 10 },
+  metadata: {
+    marginHorizontal: 46,
+    marginTop: 24,
+    flexDirection: "row",
+    flexWrap: "wrap",
+  },
+  datum: {
+    width: "50%",
+    paddingVertical: 10,
+    paddingRight: 12,
+    borderBottomWidth: 0.7,
+    borderBottomColor: line,
+  },
+  contents: { marginTop: 26, marginHorizontal: 46 },
+  link: { flexDirection: "row", alignItems: "center", paddingVertical: 6 },
+  frame: {
+    position: "absolute",
+    left: 46,
+    right: 46,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    fontSize: 8,
+    color: muted,
+    borderColor: line,
+  },
+  section: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 16,
+    marginBottom: 11,
+    gap: 10,
+  },
+  number: { fontSize: 10, color: accent, fontWeight: 700 },
+  heading: { fontSize: 16, lineHeight: 1.25, fontWeight: 700, color: green },
+  body: { fontSize: 10, lineHeight: 1.55, marginBottom: 7 },
+  row: {
+    flexDirection: "row",
+    borderBottomWidth: 0.6,
+    borderBottomColor: line,
+  },
+  finding: {
+    borderLeftWidth: 3,
+    padding: 11,
+    marginTop: 7,
+    marginBottom: 9,
+    backgroundColor: "#f2f6f4",
+  },
+});
+function Falcon({ size, color }: { size: number; color: string }) {
+  return (
+    <Svg width={size} height={size * 0.74} viewBox="14 31 104 77">
+      <Path
+        fill={color}
+        d="M15 32h55l24 15h14l9 15-17-2-19 11-20 26-18 9 12-30 23-19-29 11-23-16h33L15 32Z"
+      />
+      <Path fill={green} d="m85 48 13 5-8 3Z" />
+    </Svg>
+  );
+}
+function Cover({ report }: { report: Report }) {
+  return (
+    <Page
+      size="A4"
+      style={{
+        fontFamily: "Inter",
+        fontSize: 10,
+        color: green,
+        paddingBottom: 32,
+      }}
+    >
+      <View style={styles.masthead}>
+        <View style={{ position: "absolute", right: 18, top: 16 }}>
+          <Falcon size={268} color="#244a41" />
+        </View>
+        <View style={styles.brand}>
+          <Falcon size={27} color="#ffca80" />
+          <Text style={{ fontWeight: 700, fontSize: 15 }}>FalconOps</Text>
+        </View>
+        <Text style={[styles.eyebrow, { color: "#ffca80", marginTop: 78 }]}>
+          RELATÓRIO DE SEGURANÇA
+        </Text>
+        <Text style={styles.title}>{report.title}</Text>
+      </View>
+      <View style={styles.metadata}>
+        {metadata(report).map(([label, value]) => (
+          <View key={label} style={styles.datum}>
+            <Text style={styles.eyebrow}>
+              {label.toLocaleUpperCase("pt-BR")}
+            </Text>
+            <Text style={{ fontSize: 11, lineHeight: 1.4, marginTop: 4 }}>
+              {value}
+            </Text>
+          </View>
+        ))}
+      </View>
+      <View style={styles.contents} wrap={false}>
+        <Text style={[styles.heading, { marginBottom: 9 }]}>Sumário</Text>
+        {report.blocks.map(
+          (block) =>
+            block.kind === "heading" && (
+              <View key={block.number} style={styles.link}>
+                <Text style={[styles.number, { width: 28 }]}>
+                  {block.number}
+                </Text>
+                <Link
+                  src={"#section-" + block.number}
+                  style={{ color: green, textDecoration: "none", fontSize: 11 }}
+                >
+                  {block.text}
+                </Link>
+              </View>
+            ),
+        )}
+      </View>
+    </Page>
+  );
+}
+function Frame({ report }: { report: Report }) {
+  return (
+    <>
+      <View
+        fixed
+        style={[
+          styles.frame,
+          { top: 25, borderBottomWidth: 1, paddingBottom: 9 },
+        ]}
+      >
+        <Text style={{ fontWeight: 700, fontSize: 10, color: green }}>
+          FalconOps
+        </Text>
+        <Text style={{ maxWidth: 360, maxLines: 1 }}>{report.client}</Text>
+      </View>
+      <View
+        fixed
+        style={[styles.frame, { bottom: 24, borderTopWidth: 1, paddingTop: 9 }]}
+      >
+        <Text style={{ maxWidth: 360, maxLines: 1 }}>
+          {report.classification}
+        </Text>
+        <Text
+          render={({ pageNumber, totalPages }) =>
+            "Página " + pageNumber + " / " + totalPages
+          }
+        />
+      </View>
+    </>
+  );
+}
 
 async function prepareImage(blob: Blob) {
   const bitmap = await createImageBitmap(blob);
@@ -68,81 +236,97 @@ export async function generatePdf(
       images.set(evidence.id, await prepareImage(blob));
     }
   }
-  const contents = report.blocks.filter((block) => block.kind === "heading");
   return pdf(
-    <Document title={report.title} author={report.author}>
-      <Page size="A4" style={pageStyle}>
-        <View
-          fixed
-          style={{
-            position: "absolute",
-            top: 24,
-            left: 48,
-            right: 48,
-            fontSize: 9,
-            color: green,
-          }}
-        >
-          <Text>FalconOps · {report.client}</Text>
-        </View>
-        <Text
-          fixed
-          style={{
-            position: "absolute",
-            bottom: 26,
-            left: 48,
-            right: 48,
-            fontSize: 9,
-            color: green,
-          }}
-          render={({ pageNumber, totalPages }) =>
-            report.classification +
-            "    ·    " +
-            pageNumber +
-            " / " +
-            totalPages
-          }
-        />
-        <Text style={{ ...heading, marginTop: 100, fontSize: 30 }}>
-          {report.title}
-        </Text>
-        <Text>
-          {[
-            report.client,
-            report.type,
-            report.period,
-            report.author,
-            report.date,
-            report.classification,
-          ]
-            .filter(Boolean)
-            .join("\n")}
-        </Text>
-        <Text style={heading}>Sumário</Text>
-        {contents.map(
-          (block, index) =>
-            block.kind === "heading" && <Text key={index}>{block.text}</Text>,
-        )}
-        <View break>
-          {report.blocks.map((block, index) => {
-            if (block.kind === "row")
+    <Document title={report.title} author={report.author} language="pt-BR">
+      <Cover report={report} />
+      <Page size="A4" style={styles.page}>
+        <Frame report={report} />
+        {report.blocks.map((block, index) => {
+          switch (block.kind) {
+            case "heading": {
+              const next = report.blocks[index + 1];
+              const space =
+                next?.kind === "attachment"
+                  ? (images.get(next.evidence.id)?.height ?? 20) + 60
+                  : next?.kind === "finding"
+                    ? 125
+                    : 62;
               return (
                 <View
                   key={index}
-                  style={{
-                    display: "flex",
-                    flexDirection: "row",
-                    backgroundColor: block.header ? "#dfeae3" : "#f4f6f4",
-                    marginBottom: 2,
-                  }}
+                  id={"section-" + block.number}
+                  style={styles.section}
+                  wrap={false}
+                  break={index > 0 && next?.kind === "finding"}
+                  minPresenceAhead={space}
+                >
+                  <Text style={styles.number}>{block.number}</Text>
+                  <Text style={styles.heading}>{block.text}</Text>
+                </View>
+              );
+            }
+            case "counts":
+              return (
+                <View
+                  key={index}
+                  wrap={false}
+                  style={{ flexDirection: "row", gap: 6, marginVertical: 7 }}
+                >
+                  {block.values.map(({ label, count }) => (
+                    <View
+                      key={label}
+                      style={{
+                        flex: 1,
+                        padding: 9,
+                        backgroundColor: "#f4f6f5",
+                        borderTopWidth: 2,
+                        borderTopColor: severityColor[label],
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 17,
+                          fontWeight: 700,
+                          color: severityColor[label],
+                        }}
+                      >
+                        {count}
+                      </Text>
+                      <Text style={{ marginTop: 4, fontSize: 9 }}>{label}</Text>
+                    </View>
+                  ))}
+                </View>
+              );
+            case "row":
+              return (
+                <View
+                  key={index}
+                  wrap={block.cells.some((cell) => cell.length > 350)}
+                  style={[
+                    styles.row,
+                    {
+                      backgroundColor: block.header
+                        ? green
+                        : index % 2
+                          ? "#f4f7f6"
+                          : "#ffffff",
+                    },
+                  ]}
                 >
                   {block.cells.map((cell, i) => (
                     <Text
                       key={i}
                       style={{
-                        padding: 5,
                         width: i === 0 ? "52%" : "24%",
-                        fontWeight: block.header ? 700 : 400,
+                        padding: 8,
+                        fontSize: 9,
+                        lineHeight: 1.4,
+                        fontWeight: block.header || i === 1 ? 700 : 400,
+                        color: block.header
+                          ? "#ffffff"
+                          : i === 1
+                            ? severityColor[cell]
+                            : green,
                       }}
                     >
                       {cell}
@@ -150,17 +334,100 @@ export async function generatePdf(
                   ))}
                 </View>
               );
-            if (block.kind === "attachment") {
+            case "finding":
+              return (
+                <View
+                  key={index}
+                  wrap={block.text.length > 600}
+                  minPresenceAhead={40}
+                  style={[
+                    styles.finding,
+                    { borderLeftColor: severityColor[block.severity] },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 700,
+                      lineHeight: 1.3,
+                      color: green,
+                    }}
+                  >
+                    {block.text}
+                  </Text>
+                  <Text style={{ fontSize: 9, marginTop: 5 }}>
+                    <Text
+                      style={{
+                        fontWeight: 700,
+                        color: severityColor[block.severity],
+                      }}
+                    >
+                      {block.severity}
+                    </Text>{" "}
+                    · {block.status}
+                  </Text>
+                </View>
+              );
+            case "text":
+              if (!block.label)
+                return (
+                  <Text key={index} style={styles.body} orphans={2} widows={2}>
+                    {block.text}
+                  </Text>
+                );
+              return (
+                <View
+                  key={index}
+                  style={{ flexDirection: "row", marginTop: 3 }}
+                  wrap={
+                    block.text.length > 320 ||
+                    block.text.split("\n").length > 12
+                  }
+                >
+                  <Text
+                    style={{
+                      width: 112,
+                      paddingRight: 10,
+                      fontWeight: 700,
+                      color: green,
+                      fontSize: 9,
+                      lineHeight: 1.65,
+                    }}
+                  >
+                    {block.label}
+                  </Text>
+                  <Text
+                    style={[styles.body, { flex: 1 }]}
+                    orphans={2}
+                    widows={2}
+                  >
+                    {block.text}
+                  </Text>
+                </View>
+              );
+            case "attachment": {
               const image = images.get(block.evidence.id);
               return (
-                <View key={index} wrap={false} style={{ marginVertical: 10 }}>
+                <View key={index} wrap={false} style={{ marginVertical: 8 }}>
                   {image && (
                     <Image
                       src={image.src}
-                      style={{ width: image.width, height: image.height }}
+                      style={{
+                        width: image.width,
+                        height: image.height,
+                        alignSelf: "center",
+                      }}
                     />
                   )}
-                  <Text style={{ marginTop: 5, color: green }}>
+                  <Text
+                    style={{
+                      backgroundColor: "#f2f6f4",
+                      padding: 9,
+                      fontSize: 9,
+                      lineHeight: 1.4,
+                      color: green,
+                    }}
+                  >
                     {block.text}
                   </Text>
                   {!image && (
@@ -169,26 +436,8 @@ export async function generatePdf(
                 </View>
               );
             }
-            if (block.kind === "text")
-              return (
-                <Text key={index} style={{ marginBottom: 6 }}>
-                  {block.text}
-                </Text>
-              );
-            return (
-              <Text
-                key={index}
-                minPresenceAhead={35}
-                style={{
-                  ...heading,
-                  fontSize: block.kind === "heading" ? 16 : 13,
-                }}
-              >
-                {block.text}
-              </Text>
-            );
-          })}
-        </View>
+          }
+        })}
       </Page>
     </Document>,
   ).toBlob();

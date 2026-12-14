@@ -24,7 +24,10 @@ export function selectedSections(report: Project["report"]) {
 }
 
 type Block =
-  | { kind: "heading" | "finding" | "text"; text: string }
+  | { kind: "heading"; text: string; number: string }
+  | { kind: "finding"; text: string; severity: string; status: string }
+  | { kind: "counts"; values: { label: string; count: number }[] }
+  | { kind: "text"; text: string; label?: string }
   | { kind: "row"; cells: string[]; header: boolean }
   | { kind: "attachment"; text: string; evidence: Evidence };
 
@@ -50,33 +53,37 @@ export function compose(project: Project, date = new Date()) {
       "Evidência " + (i + 1),
     ]),
   );
-  function paragraph(value?: string) {
+  function paragraph(value?: string, label?: string) {
     const cleaned = value
       ?.replace(
         /!\[(?:\\.|[^\]\\])*\]\(evidence:\/\/([^\s)]+)\)/g,
         (_, id) => labels.get(id) ?? "",
       )
       .trim();
-    if (cleaned) blocks.push({ kind: "text", text: cleaned });
+    if (cleaned) blocks.push({ kind: "text", text: cleaned, label });
   }
   function field(label: string, value?: string) {
-    if (value?.trim()) paragraph(label + ": " + value);
+    if (value?.trim()) paragraph(value, label);
   }
+  let sectionNumber = 0;
   function section(key: keyof typeof sections) {
     if (!enabled.includes(key)) return false;
-    blocks.push({ kind: "heading", text: sections[key] });
+    blocks.push({
+      kind: "heading",
+      text: sections[key],
+      number: String(++sectionNumber).padStart(2, "0"),
+    });
     return true;
   }
   if (section("executive")) {
     paragraph(text("executiveSummary"));
-    paragraph(
-      Object.entries(severities)
-        .map(
-          ([key, label]) =>
-            label + ": " + findings.filter((f) => f.severity === key).length,
-        )
-        .join(" · "),
-    );
+    blocks.push({
+      kind: "counts",
+      values: Object.entries(severities).map(([key, label]) => ({
+        label,
+        count: findings.filter((f) => f.severity === key).length,
+      })),
+    });
   }
   if (section("scope")) {
     field("Domínios", scope.domains.join(", "));
@@ -85,26 +92,35 @@ export function compose(project: Project, date = new Date()) {
     field("Aplicativos", scope.apps.join(", "));
     field("Exclusões", scope.exclusions.join(", "));
     paragraph(scope.notes);
+    if (blocks.at(-1)?.kind === "heading") paragraph("Escopo não informado.");
   }
-  if (section("methodology")) paragraph(text("methodology"));
+  if (section("methodology"))
+    paragraph(text("methodology", "Metodologia não informada."));
   if (section("summary")) {
-    blocks.push({
-      kind: "row",
-      header: true,
-      cells: ["Achado", "Severidade", "Status"],
-    });
-    for (const f of findings)
+    if (!findings.length) paragraph("Nenhum achado registrado.");
+    else {
       blocks.push({
         kind: "row",
-        header: false,
-        cells: [f.title, severities[f.severity], findingStatuses[f.status]],
+        header: true,
+        cells: ["Achado", "Severidade", "Status"],
       });
+      for (const f of findings)
+        blocks.push({
+          kind: "row",
+          header: false,
+          cells: [f.title, severities[f.severity], findingStatuses[f.status]],
+        });
+    }
   }
   if (section("findings")) {
     if (!findings.length) paragraph("Nenhum achado registrado.");
     for (const [index, f] of findings.entries()) {
-      blocks.push({ kind: "finding", text: index + 1 + ". " + f.title });
-      paragraph(severities[f.severity] + " · " + findingStatuses[f.status]);
+      blocks.push({
+        kind: "finding",
+        text: index + 1 + ". " + f.title,
+        severity: severities[f.severity],
+        status: findingStatuses[f.status],
+      });
       if (f.cvss)
         field(
           "CVSS " + f.cvss.version,
@@ -165,6 +181,20 @@ function escapeMarkdown(value: string) {
     .replace(/[\r\n]+/g, " ");
 }
 
+function displayDate(value: string) {
+  return value.replace(/(\d{4})-(\d{2})-(\d{2})/g, "$3/$2/$1");
+}
+export function metadata(report: Report) {
+  return [
+    ["Cliente", report.client],
+    ["Tipo de avaliação", report.type],
+    ["Autor", report.author],
+    ["Emissão", displayDate(report.date)],
+    ["Período", displayDate(report.period)],
+    ["Classificação", report.classification],
+  ].filter(([, value]) => value);
+}
+
 export function markdown(report: Report) {
   const lines = [
     "---",
@@ -175,15 +205,11 @@ export function markdown(report: Report) {
     "",
     "# " + escapeMarkdown(report.title),
     "",
-    ...[
-      report.client,
-      report.type,
-      report.period,
-      report.author,
-      report.classification,
-    ]
-      .filter(Boolean)
-      .map(escapeMarkdown),
+    "| Campo | Informação |",
+    "| --- | --- |",
+    ...metadata(report).map(
+      ([label, value]) => "| " + label + " | " + escapeMarkdown(value) + " |",
+    ),
     "",
   ];
   for (const block of report.blocks) {
@@ -210,13 +236,23 @@ export function markdown(report: Report) {
       if (mime.startsWith("image/"))
         lines.push("![" + label + "](" + path + ")", "", label);
       else lines.push("[" + label + "](" + path + ")");
-    } else if (block.kind === "text")
+    } else if (block.kind === "text") {
+      if (block.label)
+        lines.push("**" + escapeMarkdown(block.label) + "**", "");
       lines.push(block.text.split(/\r?\n/).map(escapeMarkdown).join("  \n"));
-    else
+    } else if (block.kind === "counts") {
       lines.push(
-        (block.kind === "heading" ? "## " : "### ") +
-          escapeMarkdown(block.text),
+        "| " + block.values.map((v) => v.label).join(" | ") + " |",
+        "| " + block.values.map(() => "---:").join(" | ") + " |",
+        "| " + block.values.map((v) => v.count).join(" | ") + " |",
       );
+    } else if (block.kind === "finding") {
+      lines.push(
+        "### " + escapeMarkdown(block.text),
+        "",
+        "**" + block.severity + "** · " + block.status,
+      );
+    } else lines.push("## " + block.number + " · " + block.text, "");
   }
   return lines.join("\n") + "\n";
 }

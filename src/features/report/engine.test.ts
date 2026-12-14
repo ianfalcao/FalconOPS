@@ -75,3 +75,18 @@ it("verifica o hash original e recusa anexos alterados", async () => {
     "alterado",
   );
 });
+
+it("organiza os metadados, numera as seções selecionadas e preserva os totais", () => {
+  const project = fixture();
+  project.report.includeSections = ["executive", "summary", "findings"];
+  project.report.author = "André";
+  const report = compose(project, new Date("2026-12-14"));
+  const md = markdown(report);
+  expect(md).toContain("| Autor | André |");
+  expect(md).toContain("| Emissão | 14/12/2026 |");
+  expect(md).toContain("## 01 · Resumo executivo");
+  expect(md).toContain("## 02 · Resumo dos achados");
+  expect(md).toContain("## 03 · Achados detalhados");
+  expect(md).toContain("| 0 | 1 | 0 | 0 | 1 |");
+  expect(md).not.toContain("Metodologia");
+});
