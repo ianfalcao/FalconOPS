@@ -9,12 +9,18 @@ import {
   search,
   type Target,
 } from "./index";
-export function Search({ open }: { open: (t: Target) => void }) {
+export function Search({
+  open,
+  initialAsset = "",
+}: {
+  open: (t: Target) => void;
+  initialAsset?: string;
+}) {
   const { doc } = useEvidence(),
     index = useMemo(() => indexProject(doc), [doc]);
   const [filters, set] = useState(emptyFilters),
     [count, limit] = useState(50),
-    [asset, showAsset] = useState("");
+    [asset, showAsset] = useState(initialAsset);
   const results = useMemo(() => search(index, filters), [index, filters]);
   const tags = useMemo(
     () => [...new Set(index.flatMap((e) => e.tags))].filter(Boolean).sort(),
@@ -118,7 +124,23 @@ export function Search({ open }: { open: (t: Target) => void }) {
           </select>
         </label>
       </div>
-      <p role="status">{results.length} resultado(s)</p>
+      <p role="status">
+        {results.length
+          ? results.length + " resultado(s)"
+          : "Nenhum resultado. Ajuste a busca ou os filtros."}
+      </p>
+      {!results.length && (
+        <button
+          className="text-action"
+          onClick={() => {
+            set(emptyFilters);
+            limit(50);
+            showAsset("");
+          }}
+        >
+          Limpar busca e filtros
+        </button>
+      )}
       {detail && (
         <div className="box">
           <h3>{detail.title}</h3>

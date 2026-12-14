@@ -38,6 +38,7 @@ import { newFinding, insertFinding } from "../findings/model";
 import { Gallery } from "../evidence/Gallery";
 import { EvidenceContext } from "../evidence/context";
 
+import { CommandPalette, type Command } from "./CommandPalette";
 import { ReportSettings } from "../report/ReportSettings";
 
 const destinations = [
@@ -87,6 +88,8 @@ export function Editor({
     canUndo,
     canRedo,
   } = useDocument(storage, session);
+  const [palette, setPalette] = useState(false);
+  const [assetId, setAssetId] = useState("");
   const [previewRequest, requestPreview] = useState(0);
   const [evidenceId, setEvidenceId] = useState("");
   const [findingId, setFindingId] = useState("");
@@ -127,37 +130,111 @@ export function Editor({
         if (s) change(s);
       });
   }
+  function addSection() {
+    setFilter("");
+    const s = newSection("Nova seção", doc.sections.length);
+    edit((p) => p.sections.push(s));
+    setSectionId(s.id);
+    setItemId("");
+  }
+  function addItem() {
+    if (!section) return;
+    const i = newItem("Novo item", section.items.length);
+    modify((s) => {
+      s.items.push(i);
+      s.collapsed = false;
+    });
+    setFilter("");
+    setItemId(i.id);
+  }
   async function close() {
     await flush();
     await storage.close(session.key);
     onClosed();
   }
+  function previewReport() {
+    setTab("Relatório");
+    requestPreview((n) => n + 1);
+  }
+  function exportProject() {
+    const exportFile = storage.exportFile;
+    if (!exportFile) return;
+    void run(async () => {
+      await flush();
+      if (await exportFile(session.key)) setNotice("Pacote exportado.");
+    });
+  }
+  const commands: Command[] = destinations.map(([label]) => ({
+    label,
+    hint: "Abrir",
+    execute: () => run(() => changeTab(label)),
+  }));
+  commands.push({
+    label: "Pré-visualizar relatório",
+    hint: "Ctrl+P",
+    execute: previewReport,
+  });
+  if (storage.exportFile)
+    commands.push({
+      label: "Exportar projeto",
+      hint: "Ctrl+E",
+      execute: exportProject,
+    });
+  if (!locked) {
+    commands.push({
+      label: "Salvar projeto",
+      hint: "Ctrl+S",
+      execute: () => run(flush),
+    });
+    if (tab === "Checklist") {
+      commands.push({
+        label: "Nova seção",
+        hint: "Ctrl+Shift+N",
+        execute: addSection,
+      });
+      if (section)
+        commands.push({ label: "Novo item", hint: "Ctrl+N", execute: addItem });
+    }
+  }
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") {
-        e.preventDefault();
-        if (!busy && !confirm) {
-          setTab("Relatório");
-          requestPreview((n) => n + 1);
+    function handler(e: KeyboardEvent) {
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        busy ||
+        palette ||
+        document.querySelector("dialog[open]")
+      )
+        return;
+      if (confirm) {
+        if (e.key === "Escape") setConfirm("");
+        return;
+      }
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === "k") setPalette(true);
+      else if (key === "s") void flush().catch(() => {});
+      else if (key === "p") previewReport();
+      else if (key === "e" && storage.exportFile) exportProject();
+      else if (
+        key === "n" &&
+        tab === "Checklist" &&
+        !locked &&
+        (section || e.shiftKey)
+      ) {
+        if (!e.repeat) {
+          if (e.shiftKey) addSection();
+          else addItem();
         }
-        return;
-      }
-      if (!busy && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setConfirm("");
-        setTab("Busca");
-        return;
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-        e.preventDefault();
-        void flush().catch(() => {});
-      }
-    };
+      } else return;
+      e.preventDefault();
+    }
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [flush, busy, confirm]);
+  });
   async function changeTab(t: string) {
     setConfirm("");
+    setAssetId("");
     setTab(t);
     if (t === "Arquivo") {
       await flush();
@@ -181,6 +258,10 @@ export function Editor({
     if (t.kind === "evidence") {
       setTab("Evidências");
       setEvidenceId(t.id);
+    }
+    if (t.kind === "asset") {
+      setAssetId(t.id);
+      setTab("Busca");
     }
     if (t.kind === "scope") setTab("Engajamento");
   }
@@ -208,14 +289,33 @@ export function Editor({
       }}
     >
       <div className="projects editor">
-        <button
-          className="text-action"
-          disabled={busy}
-          onClick={() => run(close)}
-        >
-          <ArrowLeft size={15} />
-          Engajamentos
-        </button>
+        {palette && (
+          <CommandPalette
+            project={doc}
+            commands={commands}
+            close={() => setPalette(false)}
+            openResult={openResult}
+          />
+        )}
+        <div className="flex items-center justify-between">
+          <button
+            className="text-action"
+            disabled={busy}
+            onClick={() => run(close)}
+          >
+            <ArrowLeft size={15} />
+            Engajamentos
+          </button>
+          <button
+            className="text-action"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Control+k"
+            disabled={busy || !!confirm}
+            onClick={() => setPalette(true)}
+          >
+            <SearchIcon size={16} /> Comandos <kbd>Ctrl+K</kbd>
+          </button>
+        </div>
         <div className="project-head">
           <div>
             <small>
@@ -374,15 +474,7 @@ export function Editor({
                       <button
                         disabled={locked}
                         className="text-action pad"
-                        onClick={() => {
-                          const s = newSection(
-                            "Nova seção",
-                            doc.sections.length,
-                          );
-                          edit((p) => p.sections.push(s));
-                          setSectionId(s.id);
-                          setItemId("");
-                        }}
+                        onClick={addSection}
                       >
                         + Nova seção
                       </button>
@@ -489,18 +581,7 @@ export function Editor({
                           <button
                             className="text-action"
                             disabled={locked}
-                            onClick={() => {
-                              const i = newItem(
-                                "Novo item",
-                                section.items.length,
-                              );
-                              modify((s) => {
-                                s.items.push(i);
-                                s.collapsed = false;
-                              });
-                              setFilter("");
-                              setItemId(i.id);
-                            }}
+                            onClick={addItem}
                           >
                             + Adicionar item
                           </button>
@@ -637,7 +718,13 @@ export function Editor({
                 <Findings selected={findingId} select={setFindingId} />
               )}
               {tab === "Evidências" && <Gallery focusId={evidenceId} />}
-              {tab === "Busca" && <Search open={openResult} />}
+              {tab === "Busca" && (
+                <Search
+                  key={assetId}
+                  initialAsset={assetId}
+                  open={openResult}
+                />
+              )}
               {tab === "Relatório" && (
                 <ReportSettings
                   previewRequest={previewRequest}
@@ -676,16 +763,7 @@ export function Editor({
                   <h2>Arquivo do projeto</h2>
                   <div className="actions">
                     {storage.exportFile && (
-                      <Button
-                        variant="outline"
-                        onClick={() =>
-                          run(async () => {
-                            await flush();
-                            if (await storage.exportFile!(session.key))
-                              setNotice("Pacote exportado.");
-                          })
-                        }
-                      >
+                      <Button variant="outline" onClick={exportProject}>
                         Exportar .falconops
                       </Button>
                     )}
