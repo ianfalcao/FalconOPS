@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   Check,
+  CircleAlert,
+  Clock,
   ClipboardList,
   Save,
   Images,
@@ -51,6 +53,13 @@ const destinations = [
   ["Relatório", FileText],
   ["Arquivo", Archive],
 ] as const;
+
+function showConfirmation(dialog: HTMLDialogElement | null) {
+  if (!dialog) return;
+  dialog.showModal();
+  dialog.querySelector<HTMLElement>("input,button:last-child")?.focus();
+  return () => dialog.close();
+}
 
 function move<T extends { order: number }>(
   array: T[],
@@ -112,8 +121,34 @@ export function Editor({
   const items = doc.sections.flatMap((s) => s.items),
     pct = progress(items),
     locked = busy || session.readOnly;
+  const query = filter.trim().toLocaleLowerCase();
+  const visibleItems =
+    section?.items.filter(
+      (i) =>
+        !query ||
+        [i.title, statuses[i.status], priorities[i.priority], ...i.tags]
+          .join(" ")
+          .toLocaleLowerCase()
+          .includes(query),
+    ) ?? [];
+  function moveItem(delta: number) {
+    if (
+      !item ||
+      !section ||
+      !section.items[section.items.indexOf(item) + delta]
+    )
+      return;
+    modify((s) =>
+      move(
+        s.items,
+        s.items.findIndex((i) => i.id === item.id),
+        delta,
+      ),
+    );
+  }
   async function run(action: () => Promise<void>) {
     setBusy(true);
+    setNotice("");
     setError("");
     try {
       await action();
@@ -206,13 +241,48 @@ export function Editor({
         document.querySelector("dialog[open]")
       )
         return;
-      if (confirm) {
-        if (e.key === "Escape") setConfirm("");
-        return;
+      if (confirm) return;
+      const editing =
+        e.target instanceof HTMLElement &&
+        (e.target.isContentEditable ||
+          e.target.matches("input,textarea,select"));
+      const control = e.ctrlKey || e.metaKey;
+      if (
+        !locked &&
+        tab === "Checklist" &&
+        !editing &&
+        !e.shiftKey &&
+        !control &&
+        item
+      ) {
+        if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+          e.preventDefault();
+          moveItem(e.key === "ArrowUp" ? -1 : 1);
+          return;
+        }
+        if (!e.altKey && e.key === "Delete") {
+          e.preventDefault();
+          request("item");
+          return;
+        }
       }
-      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (!control || e.altKey) return;
       const key = e.key.toLowerCase();
-      if (key === "k") setPalette(true);
+      if (key === "z" && !editing && !locked && tab === "Checklist")
+        undo(e.shiftKey);
+      else if (
+        key === "enter" &&
+        !e.shiftKey &&
+        !locked &&
+        tab === "Checklist" &&
+        item
+      ) {
+        if (!e.repeat)
+          modify((s) => {
+            const selected = s.items.find((i) => i.id === item.id)!;
+            selected.status = selected.status === "done" ? "todo" : "done";
+          });
+      } else if (key === "k") setPalette(true);
       else if (key === "s") void flush().catch(() => {});
       else if (key === "p") previewReport();
       else if (key === "e" && storage.exportFile) exportProject();
@@ -324,7 +394,13 @@ export function Editor({
             <h1>{doc.meta.name}</h1>
           </div>
           <div className="save-state" role="status">
-            <Check size={15} />
+            {saveError ? (
+              <CircleAlert size={15} />
+            ) : status === "Salvo" ? (
+              <Check size={15} />
+            ) : (
+              <Clock size={15} />
+            )}
             {status}
             <Button
               disabled={locked}
@@ -338,7 +414,16 @@ export function Editor({
         </div>
         {(error || saveError) && (
           <p className="error" role="alert">
-            {error || saveError}
+            {saveError || error}
+            {saveError && (
+              <Button
+                variant="outline"
+                disabled={locked}
+                onClick={() => run(flush)}
+              >
+                Tentar salvar novamente
+              </Button>
+            )}
           </p>
         )}
         {notice && <p role="status">{notice}</p>}
@@ -357,12 +442,23 @@ export function Editor({
           </nav>
           <div className="document-page">
             {confirm && (
-              <div
+              <dialog
                 className="box confirmation"
-                role="group"
-                aria-label="Confirmação"
+                ref={showConfirmation}
+                aria-labelledby="confirm-title"
+                onCancel={(event) => {
+                  event.preventDefault();
+                  if (!busy) setConfirm("");
+                }}
+                onPaste={(event) => event.stopPropagation()}
+                onKeyDown={(event) => event.stopPropagation()}
               >
-                <h3>{deleteMessage}</h3>
+                <h3 id="confirm-title">{deleteMessage}</h3>
+                {(error || saveError) && (
+                  <p role="alert" className="error">
+                    {saveError || error}
+                  </p>
+                )}
                 {confirm === "project" && (
                   <label>
                     Digite o nome do projeto para confirmar
@@ -417,11 +513,16 @@ export function Editor({
                   >
                     Confirmar
                   </Button>
-                  <Button variant="outline" onClick={() => setConfirm("")}>
+                  <Button
+                    autoFocus={confirm !== "project"}
+                    disabled={busy}
+                    variant="outline"
+                    onClick={() => setConfirm("")}
+                  >
                     Cancelar
                   </Button>
                 </div>
-              </div>
+              </dialog>
             )}
             <fieldset disabled={busy || !!confirm} className="tab-content">
               {tab === "Checklist" && (
@@ -431,7 +532,11 @@ export function Editor({
                     <span>
                       {doc.sections.length} seções · {items.length} itens
                     </span>
-                    <progress value={pct} max={100} />
+                    <progress
+                      aria-label="Progresso do checklist"
+                      value={pct}
+                      max={100}
+                    />
                     <b>{pct}%</b>
                     <div className="history">
                       <button
@@ -551,30 +656,25 @@ export function Editor({
                                 />
                               </label>
                               <div className="items">
-                                {section.items
-                                  .filter((i) =>
-                                    [
-                                      i.title,
-                                      statuses[i.status],
-                                      priorities[i.priority],
-                                      ...i.tags,
-                                    ]
-                                      .join(" ")
-                                      .toLocaleLowerCase()
-                                      .includes(filter.toLocaleLowerCase()),
-                                  )
-                                  .map((i) => (
-                                    <button
-                                      key={i.id}
-                                      aria-current={
-                                        item?.id === i.id ? "true" : undefined
-                                      }
-                                      onClick={() => setItemId(i.id)}
-                                    >
-                                      <span>{i.title || "Sem título"}</span>
-                                      <small>{statuses[i.status]}</small>
-                                    </button>
-                                  ))}
+                                {!visibleItems.length && (
+                                  <p role="status">
+                                    {query
+                                      ? "Nenhum item corresponde ao filtro."
+                                      : "Esta seção ainda não tem itens."}
+                                  </p>
+                                )}
+                                {visibleItems.map((i) => (
+                                  <button
+                                    key={i.id}
+                                    aria-current={
+                                      item?.id === i.id ? "true" : undefined
+                                    }
+                                    onClick={() => setItemId(i.id)}
+                                  >
+                                    <span>{i.title || "Sem título"}</span>
+                                    <small>{statuses[i.status]}</small>
+                                  </button>
+                                ))}
                               </div>
                             </>
                           )}
@@ -674,17 +774,7 @@ export function Editor({
                                     section.items.indexOf(item) + d
                                   ]
                                 }
-                                onClick={() =>
-                                  modify((s) =>
-                                    move(
-                                      s.items,
-                                      s.items.findIndex(
-                                        (i) => i.id === item.id,
-                                      ),
-                                      d,
-                                    ),
-                                  )
-                                }
+                                onClick={() => moveItem(d)}
                               >
                                 {d < 0 ? "Subir item" : "Descer item"}
                               </button>
@@ -736,7 +826,11 @@ export function Editor({
               {tab === "Dashboard" && (
                 <div className="box">
                   <h2>Progresso global · {pct}%</h2>
-                  <progress value={pct} max={100} />
+                  <progress
+                    aria-label="Progresso do checklist"
+                    value={pct}
+                    max={100}
+                  />
                   <div className="metrics">
                     {Object.entries(statuses).map(([k, v]) => (
                       <div key={k}>

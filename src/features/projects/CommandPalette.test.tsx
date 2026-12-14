@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import {
   cleanup,
   fireEvent,
@@ -10,20 +10,8 @@ import { Editor } from "./Editor";
 import { createProject } from "./model";
 import { memoryProjects } from "./storage";
 
-// jsdom ainda não implementa a abertura nativa de diálogos.
-beforeEach(() => {
-  HTMLDialogElement.prototype.showModal = function () {
-    this.open = true;
-  };
-  HTMLDialogElement.prototype.close = function () {
-    this.open = false;
-  };
-});
-afterEach(() => {
-  cleanup();
-  Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
-  Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
-});
+import "./dialogTestSetup";
+afterEach(cleanup);
 
 function editor(readOnly = false) {
   const project = createProject("Projeto", "Cliente", "web");
@@ -76,4 +64,29 @@ it("mantém o projeto em leitura protegido de ações de criação", () => {
       name: /Nova seção|Novo item|Salvar projeto/,
     }),
   ).toBeNull();
+});
+
+it("preserva a edição de texto e exige confirmação para excluir um item", () => {
+  editor();
+  fireEvent.keyDown(window, { ctrlKey: true, key: "n" });
+  const title = screen.getByLabelText("Título do item");
+  fireEvent.keyDown(title, { key: "Delete" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.keyDown(title, { ctrlKey: true, key: "Enter" });
+  const status = screen.getByLabelText("Status do item") as HTMLSelectElement;
+  expect(status.value).toBe("done");
+  fireEvent.keyDown(title, { ctrlKey: true, key: "z" });
+  expect(status.value).toBe("done");
+  fireEvent.keyDown(window, { ctrlKey: true, key: "z" });
+  expect(status.value).toBe("todo");
+  fireEvent.keyDown(window, { ctrlKey: true, shiftKey: true, key: "Z" });
+  expect(status.value).toBe("done");
+  fireEvent.keyDown(window, { key: "Delete" });
+  const dialog = screen.getByRole("dialog", {
+    name: "Excluir o item selecionado?",
+  });
+  expect(document.activeElement).toBe(within(dialog).getByText("Cancelar"));
+  fireEvent(dialog, new Event("cancel", { cancelable: true }));
+  expect(screen.getByLabelText("Título do item")).toBeTruthy();
+  expect(screen.queryByRole("dialog")).toBeNull();
 });

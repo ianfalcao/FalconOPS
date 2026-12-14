@@ -1,3 +1,4 @@
+import "./dialogTestSetup";
 import { afterEach, expect, it } from "vitest";
 import {
   cleanup,

@@ -1093,3 +1093,23 @@ progress {
   font-size: 13px;
   padding-block: 6px;
 }
+
+.first-steps {
+  text-align: left;
+  list-style: decimal;
+  padding-left: 1.5rem;
+  font-size: 14px;
+  line-height: 1.9;
+  color: var(--muted);
+}
+.projects dialog.confirmation {
+  width: min(440px, 92vw);
+  margin: auto;
+  color: inherit;
+}
+dialog.confirmation::backdrop {
+  background: #101a17aa;
+}
+.projects dialog.confirmation h3 {
+  margin-top: 0;
+}
