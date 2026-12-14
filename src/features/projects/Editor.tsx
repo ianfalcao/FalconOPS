@@ -1,3 +1,5 @@
+import { useNotifications } from "../../components/ui/Notifications";
+import { Confirmation } from "../../components/ui/Confirmation";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -54,13 +56,6 @@ const destinations = [
   ["Arquivo", Archive],
 ] as const;
 
-function showConfirmation(dialog: HTMLDialogElement | null) {
-  if (!dialog) return;
-  dialog.showModal();
-  dialog.querySelector<HTMLElement>("input,button:last-child")?.focus();
-  return () => dialog.close();
-}
-
 function move<T extends { order: number }>(
   array: T[],
   index: number,
@@ -110,6 +105,7 @@ export function Editor({
     [notice, setNotice] = useState(
       session.recovered ? "Última versão válida recuperada do backup." : "",
     );
+  useNotifications(saveError || error, notice);
   const [confirm, setConfirm] = useState(""),
     [typed, setTyped] = useState(""),
     [backups, setBackups] = useState<string[]>([]),
@@ -224,7 +220,7 @@ export function Editor({
     commands.push({
       label: "Salvar projeto",
       hint: "Ctrl+S",
-      execute: () => run(flush),
+      execute: () => run(() => flush(true)),
     });
     if (tab === "Checklist") {
       commands.push({
@@ -288,7 +284,7 @@ export function Editor({
             selected.status = selected.status === "done" ? "todo" : "done";
           });
       } else if (key === "k") setPalette(true);
-      else if (key === "s") void flush().catch(() => {});
+      else if (key === "s") void flush(true).catch(() => {});
       else if (key === "p") previewReport();
       else if (key === "e" && storage.exportFile) exportProject();
       else if (
@@ -410,7 +406,7 @@ export function Editor({
             <Button
               disabled={locked}
               variant="outline"
-              onClick={() => run(flush)}
+              onClick={() => run(() => flush(true))}
             >
               <Save size={14} />
               Salvar
@@ -424,7 +420,7 @@ export function Editor({
               <Button
                 variant="outline"
                 disabled={locked}
-                onClick={() => run(flush)}
+                onClick={() => run(() => flush(true))}
               >
                 Tentar salvar novamente
               </Button>
@@ -447,18 +443,47 @@ export function Editor({
           </nav>
           <div className="document-page">
             {confirm && (
-              <dialog
-                className="box confirmation"
-                ref={showConfirmation}
-                aria-labelledby="confirm-title"
-                onCancel={(event) => {
-                  event.preventDefault();
-                  if (!busy) setConfirm("");
-                }}
-                onPaste={(event) => event.stopPropagation()}
-                onKeyDown={(event) => event.stopPropagation()}
+              <Confirmation
+                title={deleteMessage}
+                busy={busy}
+                onCancel={() => setConfirm("")}
+                disabled={
+                  locked || (confirm === "project" && typed !== doc.meta.name)
+                }
+                onConfirm={() =>
+                  run(async () => {
+                    if (confirm === "project") {
+                      await flush();
+                      await storage.remove(session.key, typed);
+                      onClosed();
+                      return;
+                    }
+                    if (confirm === "restore") {
+                      await flush();
+                      restored(await storage.restore(session.key, backup));
+                      setBackups(await storage.backups(session.key));
+                      setNotice("Backup restaurado.");
+                    }
+                    if (confirm === "item" && item && section)
+                      edit((p) => {
+                        const s = p.sections.find((s) => s.id === section.id)!;
+                        s.items = s.items.filter((i) => i.id !== item.id);
+                        unlink(p, [item.id]);
+                      });
+                    if (confirm === "section" && section)
+                      edit((p) => {
+                        p.sections = p.sections.filter(
+                          (s) => s.id !== section.id,
+                        );
+                        unlink(
+                          p,
+                          section.items.map((i) => i.id),
+                        );
+                      });
+                    setConfirm("");
+                  })
+                }
               >
-                <h3 id="confirm-title">{deleteMessage}</h3>
                 {(error || saveError) && (
                   <p role="alert" className="error">
                     {saveError || error}
@@ -474,60 +499,7 @@ export function Editor({
                     />
                   </label>
                 )}
-                <div className="actions">
-                  <Button
-                    disabled={
-                      locked ||
-                      (confirm === "project" && typed !== doc.meta.name)
-                    }
-                    onClick={() =>
-                      run(async () => {
-                        if (confirm === "project") {
-                          await flush();
-                          await storage.remove(session.key, typed);
-                          onClosed();
-                          return;
-                        }
-                        if (confirm === "restore") {
-                          await flush();
-                          restored(await storage.restore(session.key, backup));
-                          setBackups(await storage.backups(session.key));
-                          setNotice("Backup restaurado.");
-                        }
-                        if (confirm === "item" && item && section)
-                          edit((p) => {
-                            const s = p.sections.find(
-                              (s) => s.id === section.id,
-                            )!;
-                            s.items = s.items.filter((i) => i.id !== item.id);
-                            unlink(p, [item.id]);
-                          });
-                        if (confirm === "section" && section)
-                          edit((p) => {
-                            p.sections = p.sections.filter(
-                              (s) => s.id !== section.id,
-                            );
-                            unlink(
-                              p,
-                              section.items.map((i) => i.id),
-                            );
-                          });
-                        setConfirm("");
-                      })
-                    }
-                  >
-                    Confirmar
-                  </Button>
-                  <Button
-                    autoFocus={confirm !== "project"}
-                    disabled={busy}
-                    variant="outline"
-                    onClick={() => setConfirm("")}
-                  >
-                    Cancelar
-                  </Button>
-                </div>
-              </dialog>
+              </Confirmation>
             )}
             <fieldset disabled={busy || !!confirm} className="tab-content">
               {tab === "Checklist" && (
@@ -678,7 +650,12 @@ export function Editor({
                                     onClick={() => setItemId(i.id)}
                                   >
                                     <span>{i.title || "Sem título"}</span>
-                                    <small>{statuses[i.status]}</small>
+                                    <small
+                                      className="state-label"
+                                      data-state={i.status}
+                                    >
+                                      {statuses[i.status]}
+                                    </small>
                                   </button>
                                 ))}
                               </div>

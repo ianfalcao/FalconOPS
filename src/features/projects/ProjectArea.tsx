@@ -1,3 +1,4 @@
+import { useNotifications } from "../../components/ui/Notifications";
 import { useCallback, useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -27,6 +28,7 @@ export function ProjectArea({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [query, setQuery] = useState("");
+  const notify = useNotifications(error);
   const lastKey = "falconops:last-project:" + path;
   const [last, setLast] = useState(() =>
     storage.importFile ? localStorage.getItem(lastKey) : null,
@@ -100,6 +102,7 @@ export function ProjectArea({
                   if (key) {
                     await refresh();
                     await open(key);
+                    notify({ text: "Projeto importado." });
                   }
                 })
               }

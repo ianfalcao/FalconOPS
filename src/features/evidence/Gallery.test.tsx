@@ -1,3 +1,4 @@
+import "../projects/dialogTestSetup";
 import {
   cleanup,
   fireEvent,

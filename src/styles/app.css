@@ -1113,3 +1113,64 @@ dialog.confirmation::backdrop {
 .projects dialog.confirmation h3 {
   margin-top: 0;
 }
+
+.toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 10;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 14px 18px;
+  width: max-content;
+  max-width: min(420px, 90vw);
+  border: 1px solid var(--line);
+  border-left: 4px solid #81ad83;
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 10px 36px #0003;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.toast[role="alert"] {
+  border-left-color: #db705b;
+}
+.toast button {
+  cursor: pointer;
+}
+.toast svg {
+  flex-shrink: 0;
+}
+.state-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.state-label::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #858e98;
+}
+.state-label[data-state="critical"]::before,
+.state-label[data-state="blocked"]::before {
+  background: #da5148;
+}
+.state-label[data-state="high"]::before {
+  background: #e68642;
+}
+.state-label[data-state="medium"]::before {
+  background: #d5ac32;
+}
+.state-label[data-state="low"]::before,
+.state-label[data-state="done"]::before {
+  background: #4baf77;
+}
+.state-label[data-state="doing"]::before {
+  background: #518edc;
+}
+.state-label[data-state="na"]::before {
+  background: #c9ccd0;
+}

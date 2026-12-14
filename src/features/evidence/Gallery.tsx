@@ -1,3 +1,5 @@
+import { useNotifications } from "../../components/ui/Notifications";
+import { Confirmation } from "../../components/ui/Confirmation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { message, type Project } from "../projects/model";
@@ -49,6 +51,7 @@ export function Gallery({
   focusId?: string;
 }) {
   const { doc, edit, files, projectKey, locked, runImport } = useEvidence();
+  const notify = useNotifications();
   const [selected, setSelected] = useState(""),
     [deleting, setDeleting] = useState<string[]>([]),
     [marked, setMarked] = useState<string[]>([]),
@@ -111,6 +114,7 @@ export function Gallery({
       void runImport(async () => {
         const a = await files.clipboard!(projectKey, limit);
         attach(a, "Print " + new Date().toLocaleTimeString("pt-BR") + ".png");
+        notify({ text: "Imagem importada." });
       });
   }
   async function add(incoming: File[]) {
@@ -142,6 +146,12 @@ export function Gallery({
             );
           }
         }
+        notify({
+          text:
+            total === 1
+              ? "Evidência importada."
+              : total + " evidências importadas.",
+        });
       } finally {
         setBatch(undefined);
       }
@@ -531,25 +541,22 @@ export function Gallery({
         </div>
       )}
       {deleting.length > 0 && (
-        <div className="confirmation">
+        <Confirmation
+          title={"Excluir evidências do projeto (" + deleting.length + ")?"}
+          disabled={locked}
+          action="Confirmar exclusão"
+          onCancel={() => setDeleting([])}
+          onConfirm={() => {
+            edit((p) => deleting.forEach((id) => erase(p, id)));
+            setMarked((ids) => ids.filter((id) => !deleting.includes(id)));
+            setDeleting([]);
+          }}
+        >
           <p>
-            Excluir {deleting.length} evidência(s) do projeto? Seus vínculos
-            serão removidos e as referências nas notas serão substituídas.
+            Os vínculos serão removidos e as referências nas notas serão
+            substituídas.
           </p>
-          <Button
-            disabled={locked}
-            onClick={() => {
-              edit((p) => deleting.forEach((id) => erase(p, id)));
-              setMarked((ids) => ids.filter((id) => !deleting.includes(id)));
-              setDeleting([]);
-            }}
-          >
-            Confirmar exclusão
-          </Button>{" "}
-          <Button variant="outline" onClick={() => setDeleting([])}>
-            Cancelar
-          </Button>
-        </div>
+        </Confirmation>
       )}
       {opened && (
         <dialog

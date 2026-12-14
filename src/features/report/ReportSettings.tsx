@@ -1,3 +1,4 @@
+import { useNotifications } from "../../components/ui/Notifications";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { Button } from "../../components/ui/button";
@@ -25,6 +26,7 @@ export function ReportSettings({
     md: string;
   }>();
   const [notice, setNotice] = useState("");
+  useNotifications("", notice);
   const selected = selectedSections(project.report);
   const current = preview?.source === project ? preview : undefined;
   const desktop = isTauri();
