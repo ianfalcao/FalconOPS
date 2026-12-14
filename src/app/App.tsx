@@ -1,3 +1,4 @@
+import { version } from "../../package.json";
 import { useNotifications } from "../components/ui/Notifications";
 import { useEffect, useLayoutEffect, useState } from "react";
 import {
@@ -265,7 +266,7 @@ export function App({ adapter = storage }: { adapter?: StorageAdapter }) {
       <footer>
         <div>
           <span>FalconOps</span>
-          <code>v0.1.0</code>
+          <code>v{version}</code>
         </div>
         <span>
           <HardDrive size={14} /> Armazenamento local
