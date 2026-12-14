@@ -90,3 +90,33 @@ it("preserva a edição de texto e exige confirmação para excluir um item", ()
   expect(screen.getByLabelText("Título do item")).toBeTruthy();
   expect(screen.queryByRole("dialog")).toBeNull();
 });
+
+it("insere uma tabela pelo menu da seção e mantém o conteúdo ao cancelar a exclusão", () => {
+  editor();
+  fireEvent.keyDown(window, { key: "/" });
+  fireEvent.click(screen.getByRole("option", { name: "Tabela" }));
+  const cell = screen.getByLabelText("Linha 1, coluna 1") as HTMLInputElement;
+  fireEvent.change(cell, { target: { value: "Exemplo" } });
+  fireEvent.click(screen.getByText("Adicionar coluna"));
+  expect(screen.getByLabelText("Cabeçalho 3")).toBeTruthy();
+  fireEvent.click(screen.getByText("Excluir bloco"));
+  fireEvent.click(screen.getByText("Cancelar"));
+  expect(cell.value).toBe("Exemplo");
+  fireEvent.click(screen.getByText("Excluir bloco"));
+  fireEvent.click(screen.getByText("Confirmar"));
+  expect(screen.queryByText("Excluir bloco")).toBeNull();
+});
+
+it("mantém barras dentro de URLs e insere Markdown no cursor", () => {
+  editor();
+  fireEvent.keyDown(window, { ctrlKey: true, key: "n" });
+  const notes = screen.getByLabelText("Notas Markdown") as HTMLTextAreaElement;
+  fireEvent.change(notes, { target: { value: "https://example.org\n" } });
+  notes.setSelectionRange(6, 6);
+  expect(fireEvent.keyDown(notes, { key: "/" })).toBe(true);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  notes.setSelectionRange(notes.value.length, notes.value.length);
+  fireEvent.keyDown(notes, { key: "/" });
+  fireEvent.click(screen.getByRole("option", { name: "Destaque" }));
+  expect(notes.value).toBe("https://example.org\n> **Atenção** ");
+});

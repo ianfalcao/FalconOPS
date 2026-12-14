@@ -1174,3 +1174,20 @@ dialog.confirmation::backdrop {
 .state-label[data-state="na"]::before {
   background: #c9ccd0;
 }
+.block-table {
+  overflow-x: auto;
+}
+.block-table table {
+  width: 100%;
+}
+.block-table td {
+  min-width: 125px;
+  padding: 3px;
+}
+.block-table tr:first-child input {
+  font-weight: 600;
+}
+.command legend {
+  padding-inline: 6px;
+  font-weight: 600;
+}

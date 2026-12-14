@@ -42,6 +42,7 @@ import { newFinding, insertFinding } from "../findings/model";
 import { Gallery } from "../evidence/Gallery";
 import { EvidenceContext } from "../evidence/context";
 
+import { SectionBlocks } from "./SectionBlocks";
 import { CommandPalette, type Command } from "./CommandPalette";
 import { ReportSettings } from "../report/ReportSettings";
 
@@ -92,6 +93,7 @@ export function Editor({
     canUndo,
     canRedo,
   } = useDocument(storage, session);
+  const [blocksOpen, setBlocksOpen] = useState(false);
   const [palette, setPalette] = useState(false);
   const [assetId, setAssetId] = useState("");
   const [previewRequest, requestPreview] = useState(0);
@@ -248,6 +250,19 @@ export function Editor({
         (e.target.isContentEditable ||
           e.target.matches("input,textarea,select"));
       const control = e.ctrlKey || e.metaKey;
+      if (
+        e.key === "/" &&
+        tab === "Checklist" &&
+        section &&
+        !editing &&
+        !locked &&
+        !control &&
+        !e.altKey
+      ) {
+        e.preventDefault();
+        setBlocksOpen(true);
+        return;
+      }
       if (
         !locked &&
         tab === "Checklist" &&
@@ -668,6 +683,22 @@ export function Editor({
                           >
                             + Adicionar item
                           </button>
+                          <button
+                            className="text-action"
+                            aria-haspopup="dialog"
+                            disabled={locked}
+                            onClick={() => setBlocksOpen(true)}
+                          >
+                            Inserir bloco <kbd>/</kbd>
+                          </button>
+                          <SectionBlocks
+                            key={section.id}
+                            section={section}
+                            modify={modify}
+                            addItem={addItem}
+                            open={blocksOpen}
+                            close={() => setBlocksOpen(false)}
+                          />
                         </div>
                       ) : (
                         <div className="box empty">
@@ -679,6 +710,7 @@ export function Editor({
                         <>
                           <ItemDetails
                             key={item.id}
+                            addItem={addItem}
                             item={item}
                             disabled={locked}
                             edit={(change) =>

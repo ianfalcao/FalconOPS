@@ -33,7 +33,7 @@ export const phases = {
   retest: "Reteste",
 };
 const strings = z.array(z.string());
-const command = z.looseObject({
+export const command = z.looseObject({
   id: z.string(),
   label: z.string(),
   language: z.string(),

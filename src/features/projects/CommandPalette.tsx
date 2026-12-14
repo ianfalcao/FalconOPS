@@ -18,24 +18,29 @@ export interface Command {
 
 export function CommandPalette({
   project,
+  title = "Paleta de comandos",
   commands,
   openResult,
   close,
 }: {
-  project: Project;
+  project?: Project;
+  title?: string;
   commands: Command[];
-  openResult: (target: Target) => void;
+  openResult?: (target: Target) => void;
   close: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  const index = useMemo(() => indexProject(project), [project]);
+  const index = useMemo(
+    () => (project ? indexProject(project) : []),
+    [project],
+  );
   const term = normalize(query.trim());
   const choices = commands.filter((command) =>
     normalize(command.label).includes(term),
   );
-  if (term) {
+  if (term && openResult) {
     const matches = search(index, { ...emptyFilters, query });
     for (const result of matches.slice(0, 30)) {
       choices.push({
@@ -64,7 +69,7 @@ export function CommandPalette({
     <dialog
       ref={dialog}
       className="command-palette"
-      aria-label="Paleta de comandos"
+      aria-label={title}
       onCancel={close}
       onPaste={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
@@ -74,14 +79,14 @@ export function CommandPalette({
         <input
           autoFocus
           role="combobox"
-          aria-label="Buscar ações e conteúdo"
+          aria-label={project ? "Buscar ações e conteúdo" : title}
           aria-expanded="true"
           aria-controls="palette-options"
           aria-autocomplete="list"
           aria-activedescendant={
             choices.length ? "option-" + active : undefined
           }
-          placeholder="Buscar ações e conteúdo do projeto"
+          placeholder={project ? "Buscar ações e conteúdo do projeto" : title}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);

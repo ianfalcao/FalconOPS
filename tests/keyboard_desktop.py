@@ -1,6 +1,8 @@
 """Percorre o FalconOps com eventos de teclado enviados pelo WebKitWebDriver."""
 from pathlib import Path
 import sys
+import json
+from hashlib import sha256
 
 from m2_desktop import main, wait
 
@@ -42,9 +44,9 @@ def scenario(ui, vault):
             {"type": "key", "id": "keyboard", "actions": events}
         ]})
 
-    def button(name):
+    def button(name, partial=False):
         for _ in range(40):
-            if ui.js("return document.activeElement.matches('button') && document.activeElement.innerText.trim()===arguments[0]", name):
+            if ui.js("return document.activeElement.matches('button') && (arguments[1] ? document.activeElement.innerText.includes(arguments[0]) : document.activeElement.innerText.trim() === arguments[0])", name, partial):
                 keys(ENTER)
                 return
             keys(TAB)
@@ -63,7 +65,28 @@ def scenario(ui, vault):
     keys("Exemplo")
     button("Criar e abrir")
     wait(lambda: ui.js("return !!document.querySelector('.editor')"), "Abrir checklist")
+    # Prepara um anexo local com o projeto fechado, sem usar o clipboard pessoal.
+    button("Engajamentos")
+    wait(lambda: ui.js("return !!document.querySelector('.project-shelf button')"), "Lista")
+    path = vault / "Teclado/project.json"
+    project = json.loads(path.read_text())
+    image = (Path(__file__).resolve().parents[1] / "src-tauri/icons/128x128.png").read_bytes()
+    digest = sha256(image).hexdigest()
+    file = f"evidence/{digest}.png"
+    (path.parent / file).write_bytes(image)
+    project["evidence"].append(dict(id="anexo", file=file, thumb=file, caption="Exemplo local",
+                                    sha256=digest, mime="image/png", size=len(image),
+                                    includeInReport=True, order=0, createdAt=project["createdAt"]))
+    path.write_text(json.dumps(project))
+    button("Teclado", partial=True)
+    wait(lambda: ui.js("return !!document.querySelector('.editor')"), "Reabrir projeto")
     audit("Checklist")
+    keys("/")
+    wait(lambda: ui.js("return !!document.querySelector('dialog[open]')"), "Menu de blocos")
+    keys("nota")
+    keys(ENTER)
+    wait(lambda: ui.js("return document.activeElement.matches('.command textarea')"), "Nota de seção")
+    keys("Observacao local")
     keys("k", CTRL)
     wait(lambda: ui.js("return document.activeElement.role==='combobox'"), "Foco na busca")
     audit("Paleta")
@@ -76,6 +99,19 @@ def scenario(ui, vault):
     keys("k", CTRL)
     keys(ESC)
     wait(lambda: ui.js("return document.activeElement.matches('.detail-editor input')"), "Restaurar foco após Esc")
+    for _ in range(8):
+        if ui.js("return document.activeElement.matches('textarea[aria-label]')"):
+            break
+        keys(TAB)
+    keys("/")
+    wait(lambda: ui.js("return !!document.querySelector('dialog[open]')"), "Menu de notas")
+    keys("evidencia")
+    keys(ENTER)
+    wait(lambda: ui.js("return document.activeElement.getAttribute('aria-label') === 'Inserir evidência'"), "Escolha do anexo")
+    keys(ENTER)
+    wait(lambda: ui.js("return document.querySelector('.detail-editor textarea').value.includes('evidence://anexo')"), "Referência nas notas")
+    keys("s", CTRL)
+    wait(lambda: ui.js("return document.querySelector('.toast')?.innerText.includes('Projeto salvo')"), "Notificação de salvamento")
     audit("Item")
     button("Criar achado a partir deste item")
     wait(lambda: ui.js("return !!document.querySelector('.findings fieldset')"), "Novo achado")
@@ -89,6 +125,18 @@ def scenario(ui, vault):
     md = vault / "Teclado/report/report.md"
     wait(md.exists, "Markdown no vault")
     assert "Revisar contrato" in md.read_text()
+    saved = json.loads(path.read_text())
+    assert saved["sections"][0]["blocks"][0]["content"] == "Observacao local"
+    assert saved["findings"][0]["evidenceIds"] == ["anexo"]
+    assert "Exemplo local" in md.read_text()
+    wait(lambda: ui.js("return !document.querySelector('.tab-content').disabled"), "Fim da exportação")
+    for tab in ("Evidências", "Dashboard", "Engajamento", "Arquivo", "Busca"):
+        keys("k", CTRL)
+        wait(lambda: ui.js("return document.activeElement.role==='combobox'"), "Abrir comandos")
+        keys({"Evidências": "evid", "Busca": "busca"}.get(tab, tab))
+        keys(ENTER)
+        wait(lambda: ui.js("return document.querySelector('.tabs [aria-current]')?.innerText.trim()===arguments[0] && !document.querySelector('.tab-content').disabled", tab), tab)
+        audit(tab)
     assert not violations, violations
     errors = ui.js("return window.failures")
     assert not errors, errors
